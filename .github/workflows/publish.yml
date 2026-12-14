@@ -8,6 +8,9 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,13 +22,9 @@ jobs:
       - run: npx -y @vscode/vsce@latest package --out devmind-ai.vsix
       - name: Publish to Open VSX
         if: ${{ env.OVSX_PAT != '' }}
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
         run: npx -y ovsx@latest publish devmind-ai.vsix -p "$OVSX_PAT"
       - name: Publish to VS Code Marketplace
         if: ${{ env.VSCE_PAT != '' }}
-        env:
-          VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: npx -y @vscode/vsce@latest publish --packagePath devmind-ai.vsix -p "$VSCE_PAT"
       - uses: actions/upload-artifact@v4
         with:
