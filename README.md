@@ -5,6 +5,13 @@
 
 ---
 
+## What's new in 2.5
+
+- **Checkpoints**: every message gets a *Restore checkpoint* button that puts files and chat back to before that request.
+- **Inline diffs**: added lines are highlighted in the editor, removed lines are marked, and Keep / Undo / Diff sit at the top of each changed file.
+- **Project rules**: DevMind follows `.devmind/rules.md`, `AGENTS.md` and `.cursorrules`.
+- **Memory**: tell the agent a lasting preference and it remembers it locally (Memory button in the chat).
+
 ## What Makes DevMind Different
 
 | Feature | DevMind | GitHub Copilot | Cursor |

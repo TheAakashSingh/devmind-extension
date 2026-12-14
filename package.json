@@ -1,8 +1,8 @@
 {
   "name": "devmind-ai",
-  "displayName": "DevMind AI \u2014 Codebase-Aware Coding Assistant",
+  "displayName": "DevMind AI — Codebase-Aware Coding Assistant",
   "description": "Cursor-style AI coding agent: reads your codebase, edits across files with inline diffs, runs your checks, and restores any checkpoint. Project rules and local memory included.",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "publisher": "DevmindAi",
   "license": "MIT",
   "engines": {
