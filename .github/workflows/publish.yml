@@ -3,7 +3,8 @@ name: Publish extension
 on:
   workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['package.json', '.github/workflows/publish.yml']
 
 jobs:
   publish:
@@ -20,11 +21,19 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx -y @vscode/vsce@latest package --out devmind-ai.vsix
+      - name: Check if this version is already on Open VSX
+        id: ovsx
+        run: |
+          V=$(node -p "require('./package.json').version")
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://open-vsx.org/api/DevmindAi/devmind-ai/$V")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if [ "$CODE" = "200" ]; then echo "exists=true" >> "$GITHUB_OUTPUT"; echo "v$V already on Open VSX, skipping"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
       - name: Publish to Open VSX
-        if: ${{ env.OVSX_PAT != '' }}
+        if: ${{ env.OVSX_PAT != '' && steps.ovsx.outputs.exists != 'true' }}
         run: npx -y ovsx@latest publish devmind-ai.vsix -p "$OVSX_PAT"
       - name: Publish to VS Code Marketplace
         if: ${{ env.VSCE_PAT != '' }}
+        continue-on-error: true
         run: npx -y @vscode/vsce@latest publish --packagePath devmind-ai.vsix -p "$VSCE_PAT"
       - uses: actions/upload-artifact@v4
         with:
