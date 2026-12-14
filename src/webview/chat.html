@@ -18,30 +18,30 @@
     }
 
     :root {
-      --bg0: #0d0e11;
-      --bg1: #111318;
-      --bg2: #171a21;
-      --bg3: #1e2129;
-      --bg4: #252933;
-      --line: rgba(255, 255, 255, 0.06);
-      --line2: rgba(255, 255, 255, 0.10);
-      --line3: rgba(255, 255, 255, 0.15);
-      --txt: #e4e6ef;
-      --txt2: #8f95a8;
-      --txt3: #525869;
-      --blue: #4d87f6;
-      --bdim: rgba(77, 135, 246, 0.12);
-      --blue2: #2563eb;
-      --green: #2ecc71;
-      --gdim: rgba(46, 204, 113, 0.12);
-      --amber: #f5a623;
-      --adim: rgba(245, 166, 35, 0.12);
-      --red: #e05b5b;
-      --purple: #9b7ef8;
-      --pdim: rgba(155, 126, 248, 0.12);
-      --cyan: #22d3ee;
-      --font: 'Inter', -apple-system, 'Segoe UI', sans-serif;
-      --mono: 'JetBrains Mono', 'Consolas', monospace;
+      --bg0: #181818;
+      --bg1: #1c1c1c;
+      --bg2: #222222;
+      --bg3: #2a2a2a;
+      --bg4: #333333;
+      --line: rgba(255, 255, 255, 0.07);
+      --line2: rgba(255, 255, 255, 0.11);
+      --line3: rgba(255, 255, 255, 0.16);
+      --txt: #ededed;
+      --txt2: #a1a1a1;
+      --txt3: #6b6b6b;
+      --blue: #4b8cf7;
+      --bdim: rgba(75, 140, 247, 0.14);
+      --blue2: #3b82f6;
+      --green: #3fb950;
+      --gdim: rgba(63, 185, 80, 0.13);
+      --amber: #d29922;
+      --adim: rgba(210, 153, 34, 0.13);
+      --red: #f85149;
+      --purple: #4b8cf7;
+      --pdim: rgba(75, 140, 247, 0.14);
+      --cyan: #4b8cf7;
+      --font: 'Geist', 'Inter', -apple-system, 'Segoe UI', sans-serif;
+      --mono: 'Geist Mono', 'JetBrains Mono', 'Consolas', monospace;
     }
 
     html,
@@ -1498,6 +1498,11 @@
     .plus { color:#4ade80; font-size:10.5px; } .minus { color:#f87171; font-size:10.5px; }
     .chg-r button { padding:2px 6px; }
 
+    .logo-mark { background: #ececec !important; color: #181818 !important; box-shadow: none !important; }
+    .csend { background: #ececec !important; color: #181818 !important; border-radius: 999px !important; }
+    .cbox { border-radius: 14px !important; background: var(--bg2) !important; }
+    .ubub { background: var(--bg3) !important; border: 1px solid var(--line) !important; }
+    .conn-btn, .chg button.pri, .appr button.pri { background: #ececec !important; color: #181818 !important; border-color: #ececec !important; border-radius: 999px !important; }
     .cp-btn { display:inline-flex; align-items:center; gap:5px; margin:4px 2px 0 auto; background:none; border:0; color:var(--txt2); font:inherit; font-size:10.5px; cursor:pointer; padding:2px 4px; border-radius:4px; opacity:.0; transition:opacity .12s; }
     .mrow.u:hover .cp-btn, .cp-btn:focus { opacity:1; }
     .cp-btn:hover { color:var(--txt); background:var(--bg3); }
@@ -1515,10 +1520,10 @@
       <div class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
         </svg></div>
-      <span class="brand-name">DevMind</span>
+      <span class="brand-name">DevMind <span style="font-weight:500;color:var(--txt3);font-size:10.5px;margin-left:3px">by SinghJi Tech</span></span>
     </div>
     <button class="model-pill" style="border:1px solid var(--line2);" id="mpill"><span class="mdot"></span><span
-        id="mname">Aakash AI</span><span style="opacity:.35;font-size:8px;margin-left:2px;">▾</span></button>
+        id="mname">DevMind Agent</span><span style="opacity:.35;font-size:8px;margin-left:2px;">▾</span></button>
     <div class="tr">
       <button class="ib" id="btn-sessions" title="Chat history"><svg viewBox="0 0 24 24" fill="none"
           stroke="currentColor" stroke-width="2">
@@ -1639,7 +1644,7 @@
     (function () {
       var l = document.createElement('link');
       l.rel = 'stylesheet';
-      l.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap';
+      l.href = 'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap';
       document.head.appendChild(l);
       console.log('[DevMind] Font link added');
     })();
@@ -1823,7 +1828,7 @@
         + '<h2>DevMind AI</h2><p>@ files from your codebase · / for commands · or just ask</p><div class="qal">';
       items.forEach(function (it) { h += '<div class="qa" data-p="' + esc(it.p) + '"><div class="qa-ic ' + it.c + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' + it.icon + '</svg></div><div class="qa-tx"><div class="qa-t">' + esc(it.t) + '</div><div class="qa-s">' + esc(it.s) + '</div></div><span class="qa-ar">›</span></div>'; });
       h += '</div>';
-      if (!HAS_API_KEY) h += '<div class="conn-card"><h4>Connect your account</h4><p>Sign up at the DevMind dashboard, verify with Gmail OTP, then paste your API key via DevMind: Set API Key.</p><button class="conn-btn" onclick="vscode.postMessage({type:\'openOnboarding\'})">Open dashboard</button></div>';
+      if (!HAS_API_KEY) h += '<div class="conn-card"><h4>Sign in to DevMind</h4><p>Your browser opens, you sign in with Gmail, and you come straight back here. No keys to copy.</p><button class="conn-btn" onclick="vscode.postMessage({type:\'signIn\'})">Sign in</button></div>';
       div.innerHTML = h;
       div.querySelectorAll('.qa').forEach(function (el) { el.addEventListener('click', function () { var p = el.dataset.p; if (p.startsWith('/')) vscode.postMessage({ type: 'slash', command: p.slice(1), args: '' }); else { inp.value = p; inp.focus(); ar(); } }); });
       msgsEl.appendChild(div);

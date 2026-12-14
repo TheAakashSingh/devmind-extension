@@ -116,6 +116,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           case 'openOnboarding':  vscode.commands.executeCommand('devmind.openOnboarding'); break;
           case 'openDashboard':   vscode.env.openExternal(vscode.Uri.parse(this.dashboardUrl)); break;
           case 'setKey':          vscode.commands.executeCommand('devmind.setKey'); break;
+          case 'signIn':          vscode.commands.executeCommand('devmind.signIn'); break;
           case 'stopGeneration':
             this.streaming = false;
             this.runner?.cancel();
@@ -292,7 +293,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   ) {
     const apiKey = getApiKey();
     if (!apiKey) {
-      this.post({ type: 'error', text: 'Connect your account — click the account icon or run DevMind: Set API Key.' });
+      this.post({ type: 'error', text: 'Sign in to DevMind first: click Sign in at the top of this panel.' });
       return;
     }
     if (!this.usage.canComplete()) {
@@ -384,7 +385,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       const msg = String(err?.message || 'Request failed. Check connection and API key.');
       this.post({ type: 'error', text: msg });
       if (msg.toLowerCase().includes('api key is invalid') || msg.toLowerCase().includes('authentication failed')) {
-        this.post({ type: 'warning', text: 'Use DevMind: Set API Key to reconnect your account.' });
+        this.post({ type: 'warning', text: 'Your sign-in expired. Click Sign in to reconnect.' });
       }
       history.pop();
       this.persistSessions();
@@ -620,7 +621,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
   private async handleAgent(text: string, attachments: Attachment[], mentionedFiles: Array<{ path: string }>) {
     if (!getApiKey()) {
-      this.post({ type: 'error', text: 'Connect your account — click the account icon or run DevMind: Set API Key.' });
+      this.post({ type: 'error', text: 'Sign in to DevMind first: click Sign in at the top of this panel.' });
       return;
     }
     const root = vscode.workspace.workspaceFolders?.[0];

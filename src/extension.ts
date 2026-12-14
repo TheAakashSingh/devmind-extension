@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { exec } from 'child_process';
+import { randomBytes } from 'crypto';
 import { promisify } from 'util';
 import { InlineCompletionProvider } from './providers/completionProvider';
 import { SidebarProvider } from './providers/sidebarProvider';
@@ -26,7 +27,7 @@ let sidebar: SidebarProvider;
 const execAsync = promisify(exec);
 
 const DEFAULT_SERVER = 'https://api-devmind.singhjitech.com';
-const DEFAULT_DASHBOARD = 'https://app-devmind.singhjitech.com';
+const DEFAULT_DASHBOARD = 'https://devmind.singhjitech.com';
 
 // ── Enhanced Constants ──────────────────────────────────────────────────────
 const EXTENDED_TIMEOUT = 30 * 60 * 1000; // 30 minutes in milliseconds
@@ -449,13 +450,23 @@ export function activate(context: vscode.ExtensionContext) {
           return;
         }
         if (!valid.valid) {
-          vscode.window.showWarningMessage('DevMind: Server is up, but API key is invalid/expired. Run DevMind: Set API Key.');
+          vscode.window.showWarningMessage('DevMind: Your sign-in has expired.', 'Sign in').then((a) => { if (a) vscode.commands.executeCommand('devmind.signIn'); });
           return;
         }
         vscode.window.showInformationMessage(
           `DevMind: Connected. Plan ${String(valid.plan || 'free').toUpperCase()}, ${valid.remaining ?? 0} requests left.`
         );
       });
+    }),
+
+    // Browser sign-in: open the dashboard, which sends the key back through our URI handler.
+    vscode.commands.registerCommand('devmind.signIn', async () => {
+      const state = randomBytes(18).toString('hex');
+      await context.globalState.update('devmind.signInState', { state, at: Date.now() });
+      const base = vscode.workspace.getConfiguration('devmind').get<string>('dashboardUrl', DEFAULT_DASHBOARD).replace(/\/+$/, '');
+      const url = `${base}/connect?scheme=${encodeURIComponent(vscode.env.uriScheme)}&ext=${encodeURIComponent(context.extension.id)}&state=${state}`;
+      const opened = await vscode.env.openExternal(vscode.Uri.parse(url, true));
+      if (opened) vscode.window.setStatusBarMessage('$(sync~spin) DevMind: finish signing in in your browser…', 120_000);
     }),
 
     vscode.commands.registerCommand('devmind.openOnboarding', () => {
@@ -478,6 +489,10 @@ export function activate(context: vscode.ExtensionContext) {
             break;
           case 'setKey':
             await vscode.commands.executeCommand('devmind.setKey');
+            break;
+          case 'signIn':
+            await vscode.commands.executeCommand('devmind.signIn');
+            panel.dispose();
             break;
           case 'openSidebar':
             await vscode.commands.executeCommand('devmind.chatView.focus');
@@ -530,6 +545,31 @@ export function activate(context: vscode.ExtensionContext) {
 
   onApiKeyChanged((key) => { client.setKey(key); sidebar.refresh(); });
 
+  context.subscriptions.push(vscode.window.registerUriHandler({
+    async handleUri(uri: vscode.Uri) {
+      if (uri.path !== '/auth') return;
+      const q = new URLSearchParams(uri.query);
+      const saved = context.globalState.get<{ state: string; at: number }>('devmind.signInState');
+      const fresh = saved && Date.now() - saved.at < 30 * 60_000;
+      if (!fresh || !q.get('state') || q.get('state') !== saved!.state) {
+        const a = await vscode.window.showWarningMessage('DevMind: this sign-in link has expired. Start again from the editor.', 'Sign in');
+        if (a) await vscode.commands.executeCommand('devmind.signIn');
+        return;
+      }
+      const key = (q.get('key') || '').trim();
+      if (!/^dm_[A-Za-z0-9]{16,}$/.test(key)) { vscode.window.showErrorMessage('DevMind: sign-in returned an invalid key. Please try again.'); return; }
+      await context.globalState.update('devmind.signInState', undefined);
+      await setApiKey(key);
+      try {
+        const v = await client.validate();
+        vscode.window.showInformationMessage(`DevMind: Connected. ${String(v.plan || 'free').toUpperCase()} plan, ${v.remaining ?? 0} requests left today.`);
+      } catch {
+        vscode.window.showInformationMessage('DevMind: Connected.');
+      }
+      await vscode.commands.executeCommand('devmind.chatView.focus');
+    },
+  }));
+
   console.log('[DevMind] Activation complete, checking API key...');
   void initApiKeyStore(context).then((apiKey) => {
     client.setKey(apiKey);
@@ -541,7 +581,7 @@ export function activate(context: vscode.ExtensionContext) {
     void syncPlan();
     void client.validate().then((v) => {
       if (!v.valid) {
-        vscode.window.showWarningMessage('DevMind: Stored API key looks invalid. Run DevMind: Set API Key.');
+        vscode.window.showWarningMessage('DevMind: Your sign-in has expired or the account was reset.', 'Sign in').then((a) => { if (a) vscode.commands.executeCommand('devmind.signIn'); });
       }
     }).catch(() => { });
   });
@@ -1024,8 +1064,9 @@ function buildOnboardingHtml(
         `}
       </div>
       <div class="actions">
-        <button class="btn-p" onclick="post('openDashboard')">Open dashboard</button>
-        <button class="btn-s" onclick="post('setKey')">${hasApiKey ? 'Update API key' : 'Paste API key'}</button>
+        ${hasApiKey ? `<button class="btn-p" onclick="post('openDashboard')">Open dashboard</button>` : `<button class="btn-p" onclick="post('signIn')">Sign in with browser</button>`}
+        <button class="btn-s" onclick="post('${hasApiKey ? 'signIn' : 'openDashboard'}')">${hasApiKey ? 'Switch account' : 'Create free account'}</button>
+        <button class="btn-s" onclick="post('setKey')">Use an API key</button>
         ${hasApiKey ? `<button class="btn-s" onclick="post('openSidebar')">Open chat</button>` : ''}
         ${hasApiKey ? `<button class="btn-s" onclick="post('toggleInline')">${inline ? 'Disable' : 'Enable'} inline</button>` : ''}
         ${hasApiKey ? `<button class="btn-s" onclick="post('reindex')">Re-index codebase</button>` : ''}

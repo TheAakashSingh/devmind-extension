@@ -1,7 +1,7 @@
 {
   "name": "devmind-ai",
-  "displayName": "DevMind AI — Codebase-Aware Coding Assistant",
-  "description": "Cursor-style AI coding agent: reads your codebase, edits across files with inline diffs, runs your checks, and restores any checkpoint. Project rules and local memory included.",
+  "displayName": "DevMind AI \u2014 Coding Agent by SinghJi Tech",
+  "description": "AI coding agent by SinghJi Tech: reads your codebase, edits across files with inline diffs, runs your tests, restores any checkpoint, and follows your project rules and memory. Works in VS Code, Cursor and Windsurf.",
   "version": "2.5.0",
   "publisher": "DevmindAi",
   "license": "MIT",
@@ -41,7 +41,8 @@
     "india",
     "inr",
     "usd",
-    "international payments"
+    "international payments",
+    "ai agent"
   ],
   "icon": "assets/logo.png",
   "galleryBanner": {
@@ -54,6 +55,11 @@
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
+      {
+        "command": "devmind.signIn",
+        "title": "Sign In",
+        "category": "DevMind"
+      },
       {
         "command": "devmind.explain",
         "title": "Explain Code",
@@ -307,7 +313,7 @@
         "devmind.dashboardUrl": {
           "type": "string",
           "description": "Dashboard URL",
-          "default": "https://app-devmind.singhjitech.com"
+          "default": "https://devmind.singhjitech.com"
         },
         "devmind.enableInline": {
           "type": "boolean",
@@ -354,5 +360,18 @@
     "@types/node": "^20.0.0",
     "typescript": "^5.3.0",
     "@vscode/vsce": "^2.22.0"
+  },
+  "author": {
+    "name": "SinghJi Tech",
+    "url": "https://singhjitech.com"
+  },
+  "homepage": "https://devmind.singhjitech.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TheAakashSingh/devmind-extension"
+  },
+  "bugs": {
+    "url": "https://github.com/TheAakashSingh/devmind-extension/issues",
+    "email": "official@singhjitech.com"
   }
 }
