@@ -1,8 +1,8 @@
 {
   "name": "devmind-ai",
-  "displayName": "DevMind AI \u2014 Codebase-Aware Coding Assistant",
+  "displayName": "DevMind AI — Codebase-Aware Coding Assistant",
   "description": "AI coding assistant with full codebase context, multi-chat memory, intent modes, diff-first edits, scaffold/refactor workflows, and verification loops.",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "publisher": "DevmindAi",
   "license": "MIT",
   "engines": {
