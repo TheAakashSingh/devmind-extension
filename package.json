@@ -1,6 +1,6 @@
 {
   "name": "devmind-ai",
-  "displayName": "DevMind AI — Codebase-Aware Coding Assistant",
+  "displayName": "DevMind AI \u2014 Codebase-Aware Coding Assistant",
   "description": "AI coding assistant with full codebase context, multi-chat memory, intent modes, diff-first edits, scaffold/refactor workflows, and verification loops.",
   "version": "2.3.0",
   "publisher": "DevmindAi",
@@ -313,6 +313,11 @@
           "type": "boolean",
           "description": "Auto-include active file in chat context",
           "default": true
+        },
+        "devmind.agent.autoRunCommands": {
+          "type": "boolean",
+          "default": false,
+          "description": "Let the agent run terminal commands (build, test, lint) without asking each time."
         }
       }
     }

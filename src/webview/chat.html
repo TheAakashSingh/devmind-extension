@@ -1464,6 +1464,39 @@
     #file-input {
       display: none
     }
+
+    /* ═══ AGENT MODE ═══ */
+    .mode-seg { display:inline-flex; background:var(--bg3); border:1px solid var(--line2); border-radius:7px; padding:2px; gap:2px; }
+    .mode-seg button { background:none; border:0; color:var(--txt2); font:inherit; font-size:10.5px; font-weight:600; padding:3px 9px; border-radius:5px; cursor:pointer; }
+    .mode-seg button.on { background:var(--bg1); color:var(--txt); box-shadow:0 1px 2px rgba(0,0,0,.3); }
+    .agent-steps { display:flex; flex-direction:column; gap:3px; margin:4px 0 6px; }
+    .astep { display:flex; align-items:center; gap:7px; font-size:11.5px; color:var(--txt2); padding:4px 8px; border-radius:6px; background:var(--bg2); border:1px solid var(--line); min-width:0; }
+    .astep .ai { width:13px; height:13px; flex:0 0 13px; display:grid; place-items:center; }
+    .astep .at { color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:var(--mono, monospace); font-size:11px; }
+    .astep .ad { margin-left:auto; color:var(--txt3, #6b7186); font-size:10.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:45%; }
+    .astep.err { border-color:rgba(248,113,113,.25); }
+    .astep.err .ad { color:#f87171; }
+    .spin { width:11px; height:11px; border:2px solid var(--line3); border-top-color:#60a5fa; border-radius:50%; animation:dmspin .8s linear infinite; }
+    @keyframes dmspin { to { transform:rotate(360deg); } }
+    .ok-i { color:#4ade80; } .err-i { color:#f87171; }
+    .appr { border:1px solid rgba(251,191,36,.35); background:rgba(251,191,36,.06); border-radius:8px; padding:8px 10px; margin:4px 0; font-size:11.5px; }
+    .appr code { display:block; background:var(--bg0); border:1px solid var(--line2); border-radius:6px; padding:6px 8px; margin:6px 0; white-space:pre-wrap; word-break:break-all; font-size:11px; }
+    .appr .ab { display:flex; gap:6px; }
+    .appr button, .chg button { font:inherit; font-size:10.5px; font-weight:600; border-radius:5px; padding:3px 9px; cursor:pointer; border:1px solid var(--line2); background:var(--bg3); color:var(--txt); }
+    .appr button.pri, .chg button.pri { background:#2563eb; border-color:#2563eb; color:#fff; }
+    .appr.done { opacity:.6; } .appr.done .ab { display:none; }
+    .agent-text { margin:4px 0; }
+    .chg { display:none; border:1px solid var(--line2); background:var(--bg2); border-radius:9px; margin:0 0 6px; max-height:190px; overflow:auto; }
+    .chg.on { display:block; }
+    .chg-h { display:flex; align-items:center; gap:6px; padding:6px 8px; font-size:11px; font-weight:600; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg2); }
+    .chg-h span { margin-right:auto; }
+    .chg-r { display:flex; align-items:center; gap:6px; padding:4px 8px; font-size:11px; }
+    .chg-r:hover { background:var(--bg3); }
+    .chg-r .cp { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; font-family:var(--mono, monospace); }
+    .chg-r .st { font-size:9.5px; font-weight:700; padding:1px 5px; border-radius:4px; text-transform:uppercase; }
+    .st.created { background:rgba(74,222,128,.12); color:#4ade80; } .st.modified { background:rgba(96,165,250,.12); color:#60a5fa; } .st.deleted { background:rgba(248,113,113,.12); color:#f87171; }
+    .plus { color:#4ade80; font-size:10.5px; } .minus { color:#f87171; font-size:10.5px; }
+    .chg-r button { padding:2px 6px; }
   </style>
 </head>
 
@@ -1534,6 +1567,7 @@
     <div class="chat-col">
       <div class="msgs" id="msgs"></div>
       <div class="composer" id="comp">
+        <div class="chg" id="chg"></div>
         <div class="attstrip" id="attstrip"></div>
         <div class="mdrop" id="mdrop" style="display:none"></div>
         <div class="sdrop" id="sdrop" style="display:none"></div>
@@ -1543,7 +1577,7 @@
               <path
                 d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
             </svg></button>
-          <textarea class="cinput" id="inp" rows="1" placeholder="Ask DevMind… (/ commands · @ files)"></textarea>
+          <textarea class="cinput" id="inp" rows="1" placeholder="Ask DevMind to build, fix or explain… (@ files)"></textarea>
           <button class="csend" id="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <line x1="22" y1="2" x2="11" y2="13" />
               <polygon points="22 2 15 22 11 13 2 9 22 2" />
@@ -1551,6 +1585,7 @@
         </div>
         <div class="cfoot">
           <div class="cfl">
+            <div class="mode-seg" id="mode-seg"><button data-m="agent" class="on" title="Agent reads, edits and runs commands across your project">Agent</button><button data-m="ask" title="Chat only, no file changes">Ask</button></div>
             <select class="isel" id="isel">
               <option value="build">build</option>
               <option value="debug">debug</option>
@@ -1828,11 +1863,11 @@
       inp.value = ''; ar(); hideDrop();
       sending = true; sendBtn.disabled = true; curBot = null; rawBuf = '';
       showThink();
-      vscode.postMessage({ type: 'chat', text: text, attachments: atts.slice(), mentionedFiles: mentions.slice() });
+      vscode.postMessage({ type: 'chat', mode: MODE, text: text, attachments: atts.slice(), mentionedFiles: mentions.slice() });
       atts = []; mentions = []; renderAtts();
     }
 
-    window.stopGen = function () { vscode.postMessage({ type: 'stopGeneration' }); remThink(); if (curBot) { curBot.remove(); curBot = null; } rawBuf = ''; sending = false; sendBtn.disabled = false; };
+    window.stopGen = function () { vscode.postMessage({ type: 'stopGeneration' }); if (MODE === 'agent' && curAgent) { return; } remThink(); if (curBot) { curBot.remove(); curBot = null; } rawBuf = ''; sending = false; sendBtn.disabled = false; };
     window.doCopy = function (btn) { var c = btn.closest('.code-wrap').querySelector('code').textContent; navigator.clipboard.writeText(c).then(function () { btn.classList.add('ok'); var o = btn.innerHTML; btn.textContent = '✓ Copied'; setTimeout(function () { btn.classList.remove('ok'); btn.innerHTML = o; }, 2000); }); };
     window.doIns = function (btn) { var c = btn.closest('.code-wrap').querySelector('code').textContent; vscode.postMessage({ type: 'insertCode', code: c }); btn.classList.add('ok'); var o = btn.innerHTML; btn.textContent = '✓ Sent'; setTimeout(function () { btn.innerHTML = o; btn.classList.remove('ok'); }, 2000); };
 
@@ -1938,6 +1973,71 @@
         setTimeout(function () { vscode.postMessage({ type: 'getFileTree' }); }, 400);
         return;
       }
+    });
+
+
+    /* ═══ AGENT MODE ═══ */
+    var MODE = 'agent', curAgent = null;
+    var modeSeg = document.getElementById('mode-seg'), chgEl = document.getElementById('chg');
+    function setModeUI(m) { MODE = m === 'ask' ? 'ask' : 'agent'; modeSeg.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.m === MODE); }); }
+    modeSeg.querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { setModeUI(b.dataset.m); vscode.postMessage({ type: 'setMode', mode: MODE }); }); });
+    function agentBox() {
+      if (curAgent) return curAgent;
+      var r = mkBot(); r.classList.add('agent'); msgsEl.appendChild(r);
+      var mdEl = r.querySelector('.md'); mdEl.innerHTML = '<div class="agent-steps"></div>';
+      curAgent = r; return r;
+    }
+    function agentSteps() { return agentBox().querySelector('.agent-steps'); }
+    var ICON_OK = '<svg class="ok-i" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>';
+    var ICON_ERR = '<svg class="err-i" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+    function agentStep(m) {
+      var list = agentSteps(), el = list.querySelector('[data-id="' + CSS.escape(m.id) + '"]');
+      if (!el) { el = document.createElement('div'); el.className = 'astep'; el.dataset.id = m.id; list.appendChild(el); }
+      el.classList.toggle('err', m.status === 'error');
+      el.innerHTML = '<span class="ai">' + (m.status === 'running' ? '<span class="spin"></span>' : m.status === 'ok' ? ICON_OK : ICON_ERR) + '</span><span class="at">' + esc(m.title || '') + '</span>' + (m.detail ? '<span class="ad">' + esc(m.detail) + '</span>' : '');
+      scroll();
+    }
+    function agentText(t) { var d = document.createElement('div'); d.className = 'agent-text'; d.innerHTML = md(t); agentSteps().appendChild(d); scroll(); }
+    function agentApproval(m) {
+      var d = document.createElement('div'); d.className = 'appr';
+      d.innerHTML = '<div><b>Run this command?</b> <span style="color:var(--txt2)">in ' + esc(m.cwd || '.') + '</span></div><code>' + esc(m.command) + '</code><div class="ab"><button class="pri">Run</button><button>Skip</button></div>';
+      var bs = d.querySelectorAll('button');
+      bs[0].addEventListener('click', function () { d.classList.add('done'); vscode.postMessage({ type: 'agentApprove', id: m.id, approved: true }); });
+      bs[1].addEventListener('click', function () { d.classList.add('done'); vscode.postMessage({ type: 'agentApprove', id: m.id, approved: false }); });
+      agentSteps().appendChild(d); scroll();
+    }
+    function renderChanges(files) {
+      if (!files || !files.length) { chgEl.classList.remove('on'); chgEl.innerHTML = ''; return; }
+      var add = 0, rem = 0; files.forEach(function (f) { add += f.added; rem += f.removed; });
+      var h = '<div class="chg-h"><span>' + files.length + ' file' + (files.length > 1 ? 's' : '') + ' changed <span class="plus">+' + add + '</span> <span class="minus">−' + rem + '</span></span><button data-a="undo">Undo all</button><button class="pri" data-a="keep">Keep all</button></div>';
+      files.forEach(function (f) {
+        h += '<div class="chg-r" data-p="' + esc(f.path) + '"><span class="st ' + f.status + '">' + f.status[0] + '</span><span class="cp" title="Open diff">' + esc(f.path) + '</span><span class="plus">+' + f.added + '</span><span class="minus">−' + f.removed + '</span><button data-a="diff">Diff</button><button data-a="undo1">Undo</button><button data-a="keep1">Keep</button></div>';
+      });
+      chgEl.innerHTML = h; chgEl.classList.add('on');
+    }
+    chgEl.addEventListener('click', function (e) {
+      var t = e.target.closest('button, .cp'); if (!t) return;
+      var row = t.closest('.chg-r'), p = row ? row.dataset.p : undefined, a = t.dataset.a || 'diff';
+      if (a === 'keep') vscode.postMessage({ type: 'agentKeep' });
+      else if (a === 'undo') vscode.postMessage({ type: 'agentUndo' });
+      else if (a === 'keep1') vscode.postMessage({ type: 'agentKeep', path: p });
+      else if (a === 'undo1') vscode.postMessage({ type: 'agentUndo', path: p });
+      else vscode.postMessage({ type: 'agentDiff', path: p });
+    });
+    window.addEventListener('message', function (e) {
+      var m = e.data; if (!m || !m.type) return;
+      if (m.type === 'agentStart') { remThink(); curAgent = null; agentBox(); showThink(); return; }
+      if (m.type === 'agentStep') { remThink(); agentStep(m); if (m.status !== 'running') showThink(); return; }
+      if (m.type === 'agentText') { remThink(); agentText(m.text || ''); showThink(); return; }
+      if (m.type === 'agentApproval') { remThink(); agentApproval(m); return; }
+      if (m.type === 'agentChanges') { renderChanges(m.files); return; }
+      if (m.type === 'agentFinal') {
+        remThink();
+        if (m.text) { var d = document.createElement('div'); d.className = 'agent-text'; d.innerHTML = md(m.text); agentBox().querySelector('.md').appendChild(d); }
+        if (curAgent && !curAgent.querySelector('.astep') && !m.text) curAgent.remove();
+        curAgent = null; sending = false; sendBtn.disabled = false; scroll(); return;
+      }
+      if (m.type === 'chatSettings' && m.mode) setModeUI(m.mode);
     });
 
     /* ═══ FIX #4 — INIT WITH READY HANDSHAKE ═══

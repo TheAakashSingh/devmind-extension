@@ -1,0 +1,105 @@
+import * as vscode from 'vscode';
+import { DeepSeekClient } from '../utils/deepseekClient';
+import { AgentTools, ToolCall } from './tools';
+import { ChangeTracker, ChangeSummary } from './changeTracker';
+
+export type AgentMessage =
+  | { role: 'user'; content: string }
+  | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
+  | { role: 'tool'; tool_call_id: string; content: string };
+
+export interface AgentUI {
+  text(markdown: string): void;
+  step(id: string, title: string, status: 'running' | 'ok' | 'error', detail?: string): void;
+  changes(list: ChangeSummary[]): void;
+  approveCommand(command: string, cwd: string): Promise<boolean>;
+}
+
+const MAX_STEPS = 35;
+const READ_ONLY = new Set(['list_dir', 'read_file', 'find_files', 'search_code']);
+
+export class AgentRunner {
+  private cancelled = false;
+
+  constructor(
+    private readonly client: DeepSeekClient,
+    private readonly tracker: ChangeTracker,
+    private readonly root: vscode.Uri,
+    private readonly ui: AgentUI,
+  ) {}
+
+  cancel() { this.cancelled = true; }
+
+  /** Runs one user request to completion. Mutates and returns the conversation. */
+  async run(history: AgentMessage[], userContent: string, opts: { intent: string; projectMemory: string }): Promise<string> {
+    this.cancelled = false;
+    history.push({ role: 'user', content: userContent });
+    const tools = new AgentTools(this.root, this.tracker, {
+      approveCommand: (c, cwd) => this.ui.approveCommand(c, cwd),
+      isCancelled: () => this.cancelled,
+    });
+
+    let turnId = '';
+    let finalText = '';
+    for (let step = 0; step < MAX_STEPS; step++) {
+      if (this.cancelled) { finalText = finalText || '_Stopped._'; break; }
+      const res = await this.client.agentStep({ messages: history, turnId: turnId || undefined, intent: opts.intent, projectMemory: opts.projectMemory });
+      turnId = res.turnId;
+      const msg = res.message;
+      const calls = (msg.tool_calls || []) as ToolCall[];
+      history.push(calls.length ? { role: 'assistant', content: msg.content ?? null, tool_calls: calls } : { role: 'assistant', content: msg.content ?? '' });
+
+      if (msg.content && calls.length) this.ui.text(msg.content);
+      if (!calls.length) { finalText = msg.content || 'Done.'; break; }
+
+      // Read-only tools run in parallel; edits and commands run in order.
+      const results = new Map<string, string>();
+      const parallel = calls.filter((c) => READ_ONLY.has(c.function.name));
+      const serial = calls.filter((c) => !READ_ONLY.has(c.function.name));
+      await Promise.all(parallel.map((c) => this.exec(tools, c, results)));
+      for (const c of serial) {
+        if (this.cancelled) { results.set(c.id, 'Cancelled by the user.'); continue; }
+        await this.exec(tools, c, results);
+      }
+      for (const c of calls) history.push({ role: 'tool', tool_call_id: c.id, content: results.get(c.id) ?? 'No result.' });
+
+      if (serial.length) this.ui.changes(await this.tracker.summary());
+      if (step === MAX_STEPS - 1) finalText = '_Stopped after the maximum number of steps. Send "continue" to keep going._';
+    }
+    this.ui.changes(await this.tracker.summary());
+    return finalText;
+  }
+
+  private async exec(tools: AgentTools, call: ToolCall, results: Map<string, string>) {
+    let label = call.function.name;
+    try { label = describe(call.function.name, JSON.parse(call.function.arguments || '{}')); } catch { /* keep default */ }
+    this.ui.step(call.id, label, 'running');
+    const r = await tools.run(call);
+    this.ui.step(call.id, r.title || label, r.ok ? 'ok' : 'error', r.detail || (r.ok ? undefined : r.output.split('\n')[0].slice(0, 160)));
+    results.set(call.id, r.output);
+  }
+}
+
+function describe(name: string, a: any): string {
+  switch (name) {
+    case 'list_dir': return `List ${a.path || '.'}`;
+    case 'read_file': return `Read ${a.path}`;
+    case 'find_files': return `Find ${a.pattern}`;
+    case 'search_code': return `Search "${String(a.query || '').slice(0, 40)}"`;
+    case 'edit_file': return `Edit ${a.path}`;
+    case 'write_file': return `Write ${a.path}`;
+    case 'delete_file': return `Delete ${a.path}`;
+    case 'run_command': return `Run ${String(a.command || '').slice(0, 60)}`;
+    default: return name;
+  }
+}
+
+/** Keeps saved agent history small: drops bulky tool output from older turns. */
+export function compactHistory(history: AgentMessage[], keep = 80): AgentMessage[] {
+  const slice = history.slice(-keep);
+  while (slice.length && slice[0].role !== 'user') slice.shift();
+  const lastUser = slice.map((m) => m.role).lastIndexOf('user');
+  return slice.map((m, i) => (m.role === 'tool' && i < lastUser && m.content.length > 1500
+    ? { ...m, content: m.content.slice(0, 1200) + '\n... (trimmed)' }
+    : m));
+}

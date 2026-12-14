@@ -14,6 +14,8 @@ import {
   buildCodebaseSummary,
 } from '../utils/contextCollector';
 import { improveAssistantReply } from '../utils/qualityGuards';
+import { AgentRunner, AgentMessage, compactHistory } from '../agent/agentRunner';
+import { ChangeTracker, ORIGINAL_SCHEME } from '../agent/changeTracker';
 
 interface Attachment { type: 'file'; name: string; content: string; language?: string; }
 interface ChatMsg    { role: 'user' | 'assistant'; content: string; }
@@ -22,6 +24,7 @@ interface ChatSession {
   title: string;
   updatedAt: number;
   messages: ChatMsg[];
+  agent?: AgentMessage[];
 }
 
 export class SidebarProvider implements vscode.WebviewViewProvider {
@@ -37,6 +40,12 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   private readonly memoryKey = 'devmind.memory.v1';
   private intent: 'build' | 'debug' | 'refactor' | 'optimize' | 'secure' = 'build';
   private projectMemory = '';
+  private readonly modeKey = 'devmind.mode.v1';
+  private mode: 'agent' | 'ask' = 'agent';
+  private tracker: ChangeTracker;
+  private runner?: AgentRunner;
+  private approvals = new Map<string, (ok: boolean) => void>();
+  private changeTimer?: NodeJS.Timeout;
 
   constructor(
     private readonly context:      vscode.ExtensionContext,
@@ -48,6 +57,10 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     this.loadSessions();
     this.intent = this.context.workspaceState.get<typeof this.intent>(this.intentKey, 'build');
     this.projectMemory = this.context.workspaceState.get<string>(this.memoryKey, '');
+    this.mode = this.context.workspaceState.get<'agent' | 'ask'>(this.modeKey, 'agent');
+    this.tracker = new ChangeTracker(() => vscode.workspace.workspaceFolders?.[0]?.uri);
+    this.context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider(ORIGINAL_SCHEME, this.tracker));
+    this.tracker.onChanged(() => this.scheduleChangesPush());
   }
 
   resolveWebviewView(view: vscode.WebviewView) {
@@ -69,7 +82,15 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
       view.webview.onDidReceiveMessage(async (msg) => {
         switch (msg.type) {
-          case 'chat':            await this.handleChat(msg.text, msg.attachments || [], msg.mentionedFiles || []); break;
+          case 'chat':
+            if ((msg.mode || this.mode) === 'agent') await this.handleAgent(msg.text, msg.attachments || [], msg.mentionedFiles || []);
+            else await this.handleChat(msg.text, msg.attachments || [], msg.mentionedFiles || []);
+            break;
+          case 'setMode':         this.setMode(String(msg.mode || 'agent')); break;
+          case 'agentApprove':    this.resolveApproval(String(msg.id || ''), Boolean(msg.approved)); break;
+          case 'agentDiff':       await this.tracker.showDiff(String(msg.path || '')); break;
+          case 'agentKeep':       this.tracker.keep(msg.path ? String(msg.path) : undefined); break;
+          case 'agentUndo':       await this.tracker.undo(msg.path ? String(msg.path) : undefined); break;
           case 'slash':           await this.handleSlash(msg.command, msg.args || ''); break;
           case 'clear':           this.clearChat(); break;
           case 'insertCode':      await this.insertCodeWithDiff(msg.code, msg.description || 'Insert code'); break;
@@ -81,7 +102,11 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           case 'openOnboarding':  vscode.commands.executeCommand('devmind.openOnboarding'); break;
           case 'openDashboard':   vscode.env.openExternal(vscode.Uri.parse(this.dashboardUrl)); break;
           case 'setKey':          vscode.commands.executeCommand('devmind.setKey'); break;
-          case 'stopGeneration':  this.streaming = false; break;
+          case 'stopGeneration':
+            this.streaming = false;
+            this.runner?.cancel();
+            for (const id of [...this.approvals.keys()]) this.resolveApproval(id, false);
+            break;
           case 'scaffold':        vscode.commands.executeCommand('devmind.scaffold'); break;
           case 'openFile':        this.openFileInEditor(msg.path); break;
           case 'newSession':      this.createSession(); break;
@@ -368,6 +393,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   private clearChat() {
     const active = this.getActiveSession();
     active.messages = [];
+    active.agent = [];
     active.updatedAt = Date.now();
     this.streaming = false;
     this.persistSessions();
@@ -501,6 +527,113 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     this.post({ type: 'sessions', sessions, activeId: this.activeSessionId });
   }
 
+
+  // ── Agent mode (Cursor-style) ─────────────────────────────────────────────
+  private setMode(mode: string) {
+    this.mode = mode === 'ask' ? 'ask' : 'agent';
+    void this.context.workspaceState.update(this.modeKey, this.mode);
+    this.sendChatSettings();
+  }
+
+  private resolveApproval(id: string, ok: boolean) {
+    const fn = this.approvals.get(id);
+    if (fn) { this.approvals.delete(id); fn(ok); }
+  }
+
+  private scheduleChangesPush() {
+    if (this.changeTimer) clearTimeout(this.changeTimer);
+    this.changeTimer = setTimeout(async () => {
+      this.post({ type: 'agentChanges', files: await this.tracker.summary() });
+    }, 120);
+  }
+
+  private async buildAgentRequest(text: string, attachments: Attachment[], mentionedFiles: Array<{ path: string }>, firstTurn: boolean) {
+    const root = vscode.workspace.workspaceFolders![0];
+    const parts: string[] = [text];
+    if (firstTurn) {
+      let listing = '';
+      try {
+        const entries = await vscode.workspace.fs.readDirectory(root.uri);
+        listing = entries
+          .filter(([n]) => !['node_modules', '.git', 'dist', 'out'].includes(n))
+          .slice(0, 80).map(([n, t]) => (t & vscode.FileType.Directory ? n + '/' : n)).join(', ');
+      } catch { /* ignore */ }
+      parts.push(`\n\n<workspace>\nName: ${root.name}\nPlatform: ${process.platform}\nTop level: ${listing}\n</workspace>`);
+    }
+    const ed = vscode.window.activeTextEditor;
+    if (ed && ed.document.uri.scheme === 'file') {
+      const rel = vscode.workspace.asRelativePath(ed.document.uri, false);
+      const sel = ed.selection;
+      const selected = sel.isEmpty ? '' : ed.document.getText(sel).slice(0, 12000);
+      parts.push(`\n<active_file path="${rel}" cursor_line="${sel.active.line + 1}">${selected ? `\nSelected lines ${sel.start.line + 1}-${sel.end.line + 1}:\n${selected}\n` : ''}</active_file>`);
+    }
+    const indexer = getIndexer();
+    for (const m of mentionedFiles.slice(0, 8)) {
+      const rf = indexer?.readFile(m.path);
+      if (rf) parts.push(`\n<file path="${m.path}">\n${rf.content.slice(0, 40000)}\n</file>`);
+    }
+    for (const a of attachments.filter((x) => x.content).slice(0, 8)) {
+      parts.push(`\n<attachment name="${a.name}">\n${a.content.slice(0, 40000)}\n</attachment>`);
+    }
+    return parts.join('');
+  }
+
+  private async handleAgent(text: string, attachments: Attachment[], mentionedFiles: Array<{ path: string }>) {
+    if (!getApiKey()) {
+      this.post({ type: 'error', text: 'Connect your account — click the account icon or run DevMind: Set API Key.' });
+      return;
+    }
+    const root = vscode.workspace.workspaceFolders?.[0];
+    if (!root) {
+      this.post({ type: 'error', text: 'Open a folder first. Agent mode works on a workspace folder (or switch to Ask mode).' });
+      return;
+    }
+    if (this.runner) { this.post({ type: 'warning', text: 'The agent is still working. Press Stop first.' }); return; }
+
+    const session = this.getActiveSession();
+    const history: AgentMessage[] = session.agent ? [...session.agent] : [];
+    const snapshot = history.length;
+    session.messages.push({ role: 'user', content: text });
+    this.updateSessionMetadataFromPrompt(text);
+    this.persistSessions();
+
+    const content = await this.buildAgentRequest(text, attachments, mentionedFiles, snapshot === 0);
+    this.post({ type: 'agentStart' });
+    this.runner = new AgentRunner(this.client, this.tracker, root.uri, {
+      text: (md) => this.post({ type: 'agentText', text: md }),
+      step: (id, title, status, detail) => this.post({ type: 'agentStep', id, title, status, detail }),
+      changes: (files) => this.post({ type: 'agentChanges', files }),
+      approveCommand: (command, cwd) => {
+        const auto = vscode.workspace.getConfiguration('devmind').get<boolean>('agent.autoRunCommands', false);
+        if (auto) return Promise.resolve(true);
+        const id = `ap_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        this.post({ type: 'agentApproval', id, command, cwd });
+        return new Promise<boolean>((resolve) => this.approvals.set(id, resolve));
+      },
+    });
+
+    try {
+      const final = await this.runner.run(history, content, { intent: this.intent, projectMemory: this.projectMemory });
+      session.agent = compactHistory(history);
+      session.messages.push({ role: 'assistant', content: final });
+      this.post({ type: 'agentFinal', text: final });
+      this.usage.record();
+    } catch (err: any) {
+      session.agent = compactHistory(history.slice(0, snapshot));
+      const msg = String(err?.message || 'Agent request failed.');
+      this.post({ type: 'agentFinal', text: '' });
+      this.post({ type: 'error', text: msg });
+    } finally {
+      this.runner = undefined;
+      for (const id of [...this.approvals.keys()]) this.resolveApproval(id, false);
+      this.touchActiveSession();
+      this.persistSessions();
+      this.sendSessions();
+      this.sendUsage();
+      this.scheduleChangesPush();
+    }
+  }
+
   private setIntent(intent: string) {
     const allowed = new Set(['build', 'debug', 'refactor', 'optimize', 'secure']);
     const next = allowed.has(intent) ? intent as typeof this.intent : 'build';
@@ -518,6 +651,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     this.post({
       type: 'chatSettings',
       intent: this.intent,
+      mode: this.mode,
       hasProjectMemory: Boolean(this.projectMemory.trim()),
     });
   }
