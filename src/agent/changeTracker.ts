@@ -47,6 +47,20 @@ export class ChangeTracker implements vscode.TextDocumentContentProvider {
   private readonly emitter = new vscode.EventEmitter<vscode.Uri>();
   readonly onDidChange = this.emitter.event;
   private readonly changeListeners: Array<() => void> = [];
+  private beforeWriteHook?: (uri: vscode.Uri, rel: string) => Promise<void>;
+
+  setBeforeWrite(fn: (uri: vscode.Uri, rel: string) => Promise<void>) { this.beforeWriteHook = fn; }
+
+  isTracked(uri: vscode.Uri) { return !!this.relFor(uri); }
+  relFor(uri: vscode.Uri): string | undefined {
+    for (const t of this.tracked.values()) if (t.uri.fsPath === uri.fsPath) return t.rel;
+    return undefined;
+  }
+  /** Original content for a tracked file (null = file was created), undefined if not tracked. */
+  originalFor(uri: vscode.Uri): string | null | undefined {
+    for (const t of this.tracked.values()) if (t.uri.fsPath === uri.fsPath) return t.original;
+    return undefined;
+  }
 
   constructor(private readonly root: () => vscode.Uri | undefined) {}
 
@@ -64,12 +78,14 @@ export class ChangeTracker implements vscode.TextDocumentContentProvider {
   }
 
   async write(uri: vscode.Uri, rel: string, content: string) {
+    await this.beforeWriteHook?.(uri, rel);
     await this.remember(uri, rel);
     await writeText(uri, content);
     this.fire();
   }
 
   async remove(uri: vscode.Uri, rel: string) {
+    await this.beforeWriteHook?.(uri, rel);
     await this.remember(uri, rel);
     await deleteFile(uri);
     this.fire();
@@ -97,6 +113,12 @@ export class ChangeTracker implements vscode.TextDocumentContentProvider {
     const right = exists ? t.uri : vscode.Uri.from({ scheme: ORIGINAL_SCHEME, path: '/(deleted) ' + rel, query: '' });
     const label = t.original === null ? 'new file' : exists ? 'DevMind changes' : 'deleted';
     await vscode.commands.executeCommand('vscode.diff', left, right, `${rel} (${label})`, { preview: true });
+  }
+
+  /** Re-checks tracked files after an external restore; drops ones back at their original. */
+  async resync() {
+    for (const t of [...this.tracked.values()]) if ((await readText(t.uri)) === t.original) this.tracked.delete(t.rel);
+    this.fire();
   }
 
   keep(rel?: string) {

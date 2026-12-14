@@ -12,6 +12,7 @@ export interface ToolResult { ok: boolean; output: string; title: string; detail
 
 export interface ToolHost {
   approveCommand(command: string, cwd: string): Promise<boolean>;
+  remember(text: string, scope: 'project' | 'global'): Promise<void>;
   isCancelled(): boolean;
 }
 
@@ -32,6 +33,12 @@ export class AgentTools {
         case 'edit_file': return await this.editFile(String(args.path ?? ''), String(args.old_string ?? ''), String(args.new_string ?? ''), Boolean(args.replace_all));
         case 'write_file': return await this.writeFile(String(args.path ?? ''), String(args.content ?? ''));
         case 'delete_file': return await this.deleteFile(String(args.path ?? ''));
+        case 'remember': {
+          const text = String(args.content ?? args.text ?? '').trim();
+          if (!text) return { ok: false, title: 'Remember', output: 'Error: content is empty' };
+          await this.host.remember(text, args.scope === 'global' ? 'global' : 'project');
+          return { ok: true, title: `Remember: ${text.slice(0, 60)}`, output: 'Saved to memory.' };
+        }
         case 'run_command': return await this.runCommand(String(args.command ?? ''), args.cwd ? String(args.cwd) : '.');
         default: return { ok: false, title: call.function.name, output: `Error: unknown tool ${call.function.name}` };
       }

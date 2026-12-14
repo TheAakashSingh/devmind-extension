@@ -431,6 +431,13 @@ export function activate(context: vscode.ExtensionContext) {
     }),
 
     vscode.commands.registerCommand('devmind.chat', () => vscode.commands.executeCommand('devmind.chatView.focus')),
+    vscode.commands.registerCommand('devmind.agent.keepFile', (rel?: string) => sidebar.tracker.keep(rel)),
+    vscode.commands.registerCommand('devmind.agent.undoFile', (rel?: string) => sidebar.tracker.undo(rel)),
+    vscode.commands.registerCommand('devmind.agent.diffFile', (rel: string) => sidebar.tracker.showDiff(rel)),
+    vscode.commands.registerCommand('devmind.agent.keepAll', () => sidebar.tracker.keep()),
+    vscode.commands.registerCommand('devmind.agent.undoAll', () => sidebar.tracker.undo()),
+    vscode.commands.registerCommand('devmind.memories', () => sidebar.memory.manage()),
+    vscode.commands.registerCommand('devmind.rules', () => sidebar.memory.openRules(vscode.workspace.workspaceFolders?.[0]?.uri)),
     vscode.commands.registerCommand('devmind.openDashboard', () => vscode.env.openExternal(vscode.Uri.parse(dashboardUrl))),
 
     vscode.commands.registerCommand('devmind.checkConnection', async () => {

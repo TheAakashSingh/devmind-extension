@@ -75,7 +75,7 @@ export class DeepSeekClient {
     }
   }
 
-  async agentStep(body: { messages: unknown[]; turnId?: string; intent?: string; projectMemory?: string }):
+  async agentStep(body: { messages: unknown[]; turnId?: string; intent?: string; projectMemory?: string; rules?: string; memories?: string }):
     Promise<{ turnId: string; message: { role: 'assistant'; content: string | null; tool_calls?: any[] }; finishReason: string | null }> {
     return await this.postJson('/v1/agent/step', body, 240_000);
   }

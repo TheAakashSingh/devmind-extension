@@ -16,9 +16,12 @@ import {
 import { improveAssistantReply } from '../utils/qualityGuards';
 import { AgentRunner, AgentMessage, compactHistory } from '../agent/agentRunner';
 import { ChangeTracker, ORIGINAL_SCHEME } from '../agent/changeTracker';
+import { Checkpoints } from '../agent/checkpoints';
+import { InlineDiff } from '../agent/inlineDiff';
+import { MemoryStore } from '../agent/memory';
 
 interface Attachment { type: 'file'; name: string; content: string; language?: string; }
-interface ChatMsg    { role: 'user' | 'assistant'; content: string; }
+interface ChatMsg    { role: 'user' | 'assistant'; content: string; checkpoint?: string; }
 interface ChatSession {
   id: string;
   title: string;
@@ -42,7 +45,11 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   private projectMemory = '';
   private readonly modeKey = 'devmind.mode.v1';
   private mode: 'agent' | 'ask' = 'agent';
-  private tracker: ChangeTracker;
+  readonly tracker: ChangeTracker;
+  readonly checkpoints: Checkpoints;
+  readonly memory: MemoryStore;
+  private inline: InlineDiff;
+  private openedThisTurn = new Set<string>();
   private runner?: AgentRunner;
   private approvals = new Map<string, (ok: boolean) => void>();
   private changeTimer?: NodeJS.Timeout;
@@ -61,6 +68,10 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     this.tracker = new ChangeTracker(() => vscode.workspace.workspaceFolders?.[0]?.uri);
     this.context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider(ORIGINAL_SCHEME, this.tracker));
     this.tracker.onChanged(() => this.scheduleChangesPush());
+    this.checkpoints = new Checkpoints(this.context);
+    this.tracker.setBeforeWrite((uri, rel) => this.checkpoints.beforeWrite(uri, rel));
+    this.memory = new MemoryStore(this.context);
+    this.inline = new InlineDiff(this.tracker, this.context);
   }
 
   resolveWebviewView(view: vscode.WebviewView) {
@@ -91,6 +102,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           case 'agentDiff':       await this.tracker.showDiff(String(msg.path || '')); break;
           case 'agentKeep':       this.tracker.keep(msg.path ? String(msg.path) : undefined); break;
           case 'agentUndo':       await this.tracker.undo(msg.path ? String(msg.path) : undefined); break;
+          case 'restoreCheckpoint': await this.restoreCheckpoint(String(msg.id || '')); break;
+          case 'openMemories':    await this.memory.manage(); this.sendChatSettings(); break;
+          case 'openRules':       await this.memory.openRules(vscode.workspace.workspaceFolders?.[0]?.uri); break;
           case 'slash':           await this.handleSlash(msg.command, msg.args || ''); break;
           case 'clear':           this.clearChat(); break;
           case 'insertCode':      await this.insertCodeWithDiff(msg.code, msg.description || 'Insert code'); break;
@@ -394,6 +408,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     const active = this.getActiveSession();
     active.messages = [];
     active.agent = [];
+    void this.checkpoints.clearSession(active.id);
     active.updatedAt = Date.now();
     this.streaming = false;
     this.persistSessions();
@@ -455,7 +470,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       if (content.length > maxChars) {
         content = content.slice(0, maxChars) + '\n\n...truncated for UI performance...';
       }
-      return { role: m.role, content };
+      return { role: m.role, content, checkpoint: m.checkpoint };
     });
   }
 
@@ -529,6 +544,31 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
 
 
   // ── Agent mode (Cursor-style) ─────────────────────────────────────────────
+
+  private async restoreCheckpoint(id: string) {
+    if (this.runner) { this.post({ type: 'warning', text: 'Stop the agent before restoring a checkpoint.' }); return; }
+    const meta = this.checkpoints.get(id);
+    if (!meta) { this.post({ type: 'warning', text: 'That checkpoint is no longer available.' }); return; }
+    const later = this.checkpoints.forSession(meta.sessionId).filter((m) => m.createdAt >= meta.createdAt);
+    const fileCount = new Set(later.flatMap((m) => m.files)).size;
+    const ok = await vscode.window.showWarningMessage(
+      `Restore to before "${meta.label.slice(0, 60)}"?`,
+      { modal: true, detail: `${fileCount} file${fileCount === 1 ? '' : 's'} go back to how they were, and this message and everything after it is removed from the chat.` },
+      'Restore');
+    if (ok !== 'Restore') return;
+    const res = await this.checkpoints.restore(id);
+    if (!res) return;
+    const session = this.sessions.find((s) => s.id === meta.sessionId) || this.getActiveSession();
+    session.messages = session.messages.slice(0, meta.msgIndex);
+    session.agent = (session.agent || []).slice(0, Math.min(meta.agentIndex, (session.agent || []).length));
+    this.persistSessions();
+    await this.tracker.resync();
+    this.post({ type: 'history', messages: this.getRenderableHistory() });
+    this.post({ type: 'info', text: `Restored ${res.restored.length} file${res.restored.length === 1 ? '' : 's'} to the checkpoint.` });
+    this.post({ type: 'restoreText', text: meta.label });
+    this.sendSessions();
+  }
+
   private setMode(mode: string) {
     this.mode = mode === 'ask' ? 'ask' : 'agent';
     void this.context.workspaceState.update(this.modeKey, this.mode);
@@ -593,16 +633,27 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     const session = this.getActiveSession();
     const history: AgentMessage[] = session.agent ? [...session.agent] : [];
     const snapshot = history.length;
-    session.messages.push({ role: 'user', content: text });
+    const cp = this.checkpoints.begin(session.id, text, session.messages.length, snapshot);
+    this.openedThisTurn.clear();
+    session.messages.push({ role: 'user', content: text, checkpoint: cp.id });
     this.updateSessionMetadataFromPrompt(text);
     this.persistSessions();
 
     const content = await this.buildAgentRequest(text, attachments, mentionedFiles, snapshot === 0);
-    this.post({ type: 'agentStart' });
+    this.post({ type: 'agentStart', checkpoint: cp.id });
+    const rules = await this.memory.rulesPrompt(root.uri);
+    if (rules.files.length && snapshot === 0) this.post({ type: 'info', text: `Following project rules from ${rules.files.join(', ')}` });
     this.runner = new AgentRunner(this.client, this.tracker, root.uri, {
       text: (md) => this.post({ type: 'agentText', text: md }),
       step: (id, title, status, detail) => this.post({ type: 'agentStep', id, title, status, detail }),
       changes: (files) => this.post({ type: 'agentChanges', files }),
+      remember: async (t, s) => { await this.memory.add(t, s); this.sendChatSettings(); },
+      fileEdited: (rel) => {
+        if (!rel || this.openedThisTurn.size >= 3 || this.openedThisTurn.has(rel)) return;
+        this.openedThisTurn.add(rel);
+        const uri = vscode.Uri.joinPath(root.uri, rel);
+        void vscode.window.showTextDocument(uri, { preview: true, preserveFocus: true, viewColumn: vscode.ViewColumn.One }).then(undefined, () => undefined);
+      },
       approveCommand: (command, cwd) => {
         const auto = vscode.workspace.getConfiguration('devmind').get<boolean>('agent.autoRunCommands', false);
         if (auto) return Promise.resolve(true);
@@ -613,7 +664,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     });
 
     try {
-      const final = await this.runner.run(history, content, { intent: this.intent, projectMemory: this.projectMemory });
+      const final = await this.runner.run(history, content, {
+        intent: this.intent, projectMemory: this.projectMemory, rules: rules.text, memories: this.memory.memoriesPrompt(),
+      });
       session.agent = compactHistory(history);
       session.messages.push({ role: 'assistant', content: final });
       this.post({ type: 'agentFinal', text: final });
@@ -624,6 +677,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       this.post({ type: 'agentFinal', text: '' });
       this.post({ type: 'error', text: msg });
     } finally {
+      this.checkpoints.end();
       this.runner = undefined;
       for (const id of [...this.approvals.keys()]) this.resolveApproval(id, false);
       this.touchActiveSession();
@@ -652,6 +706,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       type: 'chatSettings',
       intent: this.intent,
       mode: this.mode,
+      memoryCount: this.memory.list().length,
       hasProjectMemory: Boolean(this.projectMemory.trim()),
     });
   }

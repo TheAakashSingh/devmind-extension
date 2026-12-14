@@ -1497,6 +1497,14 @@
     .st.created { background:rgba(74,222,128,.12); color:#4ade80; } .st.modified { background:rgba(96,165,250,.12); color:#60a5fa; } .st.deleted { background:rgba(248,113,113,.12); color:#f87171; }
     .plus { color:#4ade80; font-size:10.5px; } .minus { color:#f87171; font-size:10.5px; }
     .chg-r button { padding:2px 6px; }
+
+    .cp-btn { display:inline-flex; align-items:center; gap:5px; margin:4px 2px 0 auto; background:none; border:0; color:var(--txt2); font:inherit; font-size:10.5px; cursor:pointer; padding:2px 4px; border-radius:4px; opacity:.0; transition:opacity .12s; }
+    .mrow.u:hover .cp-btn, .cp-btn:focus { opacity:1; }
+    .cp-btn:hover { color:var(--txt); background:var(--bg3); }
+    .mrow.u { flex-direction:column; align-items:flex-end; }
+    .mini-link { background:none; border:0; color:var(--txt2); font:inherit; font-size:10.5px; font-weight:600; cursor:pointer; padding:2px 5px; border-radius:4px; }
+    .mini-link:hover { color:var(--txt); background:var(--bg3); }
+    #mem-cnt:not(:empty) { background:var(--bg4); border-radius:8px; padding:0 5px; margin-left:2px; font-size:9.5px; }
   </style>
 </head>
 
@@ -1593,6 +1601,8 @@
               <option value="optimize">optimize</option>
               <option value="secure">secure</option>
             </select>
+            <button class="mini-link" id="btn-mem" title="What DevMind remembers about you and this project">Memory <span id="mem-cnt"></span></button>
+            <button class="mini-link" id="btn-rules" title="Edit .devmind/rules.md">Rules</button>
             <span class="hint"><span class="hk">/</span> commands</span>
             <span class="hint"><span class="hk">@</span> files</span>
             <span class="hint"><span class="hk">⇧↵</span> newline</span>
@@ -1820,7 +1830,14 @@
     }
 
     /* ═══ MSG HELPERS ═══ */
-    function addUser(text) { var r = document.createElement('div'); r.className = 'mrow u'; var b = document.createElement('div'); b.className = 'ubub'; b.textContent = text; r.appendChild(b); msgsEl.appendChild(r); scroll(); }
+    function addUser(text, cp) { var r = document.createElement('div'); r.className = 'mrow u'; var b = document.createElement('div'); b.className = 'ubub'; b.textContent = text; r.appendChild(b); if (cp) addCpBtn(r, cp); msgsEl.appendChild(r); scroll(); return r; }
+    function addCpBtn(row, cp) {
+      if (!row || row.querySelector('.cp-btn')) return;
+      var btn = document.createElement('button'); btn.className = 'cp-btn'; btn.title = 'Restore files and chat to before this message';
+      btn.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>Restore checkpoint';
+      btn.addEventListener('click', function () { vscode.postMessage({ type: 'restoreCheckpoint', id: cp }); });
+      row.appendChild(btn);
+    }
     function mkBot() { var r = document.createElement('div'); r.className = 'mrow b'; r.innerHTML = '<div class="brow"><div class="bav">' + BAV + '</div><div class="bcont"><div class="blbl">DevMind</div><div class="bbub"><div class="md"></div></div></div></div>'; return r; }
 
     /* FIX #5 — guard prevents blank screen on empty history */
@@ -1829,7 +1846,7 @@
       histDone = true; msgsEl.innerHTML = ''; rawBuf = ''; curBot = null;
       msgs.forEach(function (m) {
         if (!m || !m.role || !m.content) return;
-        if (m.role === 'user') { var t = m.content, qi = t.indexOf('[QUESTION]\n'); if (qi >= 0) t = t.slice(qi + 11).trim(); addUser(t); }
+        if (m.role === 'user') { var t = m.content, qi = t.indexOf('[QUESTION]\n'); if (qi >= 0) t = t.slice(qi + 11).trim(); addUser(t, m.checkpoint); }
         else { var r = mkBot(); msgsEl.appendChild(r); var el = r.querySelector('.md'); if (el) el.innerHTML = md(m.content); }
       });
       scroll();
@@ -2024,9 +2041,12 @@
       else if (a === 'undo1') vscode.postMessage({ type: 'agentUndo', path: p });
       else vscode.postMessage({ type: 'agentDiff', path: p });
     });
+    document.getElementById('btn-mem').addEventListener('click', function () { vscode.postMessage({ type: 'openMemories' }); });
+    document.getElementById('btn-rules').addEventListener('click', function () { vscode.postMessage({ type: 'openRules' }); });
     window.addEventListener('message', function (e) {
       var m = e.data; if (!m || !m.type) return;
-      if (m.type === 'agentStart') { remThink(); curAgent = null; agentBox(); showThink(); return; }
+      if (m.type === 'agentStart') { remThink(); var us = msgsEl.querySelectorAll('.mrow.u'); if (m.checkpoint && us.length) addCpBtn(us[us.length - 1], m.checkpoint); curAgent = null; agentBox(); showThink(); return; }
+      if (m.type === 'restoreText') { if (m.text && !inp.value) { inp.value = m.text; ar(); inp.focus(); } return; }
       if (m.type === 'agentStep') { remThink(); agentStep(m); if (m.status !== 'running') showThink(); return; }
       if (m.type === 'agentText') { remThink(); agentText(m.text || ''); showThink(); return; }
       if (m.type === 'agentApproval') { remThink(); agentApproval(m); return; }
@@ -2037,7 +2057,7 @@
         if (curAgent && !curAgent.querySelector('.astep') && !m.text) curAgent.remove();
         curAgent = null; sending = false; sendBtn.disabled = false; scroll(); return;
       }
-      if (m.type === 'chatSettings' && m.mode) setModeUI(m.mode);
+      if (m.type === 'chatSettings') { if (m.mode) setModeUI(m.mode); var mc = document.getElementById('mem-cnt'); if (mc && typeof m.memoryCount === 'number') mc.textContent = m.memoryCount ? String(m.memoryCount) : ''; }
     });
 
     /* ═══ FIX #4 — INIT WITH READY HANDSHAKE ═══

@@ -1,7 +1,7 @@
 {
   "name": "devmind-ai",
-  "displayName": "DevMind AI — Codebase-Aware Coding Assistant",
-  "description": "AI coding assistant with full codebase context, multi-chat memory, intent modes, diff-first edits, scaffold/refactor workflows, and verification loops.",
+  "displayName": "DevMind AI \u2014 Codebase-Aware Coding Assistant",
+  "description": "Cursor-style AI coding agent: reads your codebase, edits across files with inline diffs, runs your checks, and restores any checkpoint. Project rules and local memory included.",
   "version": "2.4.0",
   "publisher": "DevmindAi",
   "license": "MIT",
@@ -187,6 +187,26 @@
       {
         "command": "devmind.toggleInline",
         "title": "Toggle Inline Autocomplete",
+        "category": "DevMind"
+      },
+      {
+        "command": "devmind.agent.keepAll",
+        "title": "Keep All Agent Changes",
+        "category": "DevMind"
+      },
+      {
+        "command": "devmind.agent.undoAll",
+        "title": "Undo All Agent Changes",
+        "category": "DevMind"
+      },
+      {
+        "command": "devmind.memories",
+        "title": "Manage Memories",
+        "category": "DevMind"
+      },
+      {
+        "command": "devmind.rules",
+        "title": "Edit Project Rules",
         "category": "DevMind"
       }
     ],

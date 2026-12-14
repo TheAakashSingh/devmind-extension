@@ -13,6 +13,8 @@ export interface AgentUI {
   step(id: string, title: string, status: 'running' | 'ok' | 'error', detail?: string): void;
   changes(list: ChangeSummary[]): void;
   approveCommand(command: string, cwd: string): Promise<boolean>;
+  remember(text: string, scope: 'project' | 'global'): Promise<void>;
+  fileEdited?(rel: string): void;
 }
 
 const MAX_STEPS = 35;
@@ -31,11 +33,12 @@ export class AgentRunner {
   cancel() { this.cancelled = true; }
 
   /** Runs one user request to completion. Mutates and returns the conversation. */
-  async run(history: AgentMessage[], userContent: string, opts: { intent: string; projectMemory: string }): Promise<string> {
+  async run(history: AgentMessage[], userContent: string, opts: { intent: string; projectMemory: string; rules?: string; memories?: string }): Promise<string> {
     this.cancelled = false;
     history.push({ role: 'user', content: userContent });
     const tools = new AgentTools(this.root, this.tracker, {
       approveCommand: (c, cwd) => this.ui.approveCommand(c, cwd),
+      remember: (t, s) => this.ui.remember(t, s),
       isCancelled: () => this.cancelled,
     });
 
@@ -43,7 +46,10 @@ export class AgentRunner {
     let finalText = '';
     for (let step = 0; step < MAX_STEPS; step++) {
       if (this.cancelled) { finalText = finalText || '_Stopped._'; break; }
-      const res = await this.client.agentStep({ messages: history, turnId: turnId || undefined, intent: opts.intent, projectMemory: opts.projectMemory });
+      const res = await this.client.agentStep({
+        messages: history, turnId: turnId || undefined, intent: opts.intent, projectMemory: opts.projectMemory,
+        rules: opts.rules || undefined, memories: opts.memories || undefined,
+      });
       turnId = res.turnId;
       const msg = res.message;
       const calls = (msg.tool_calls || []) as ToolCall[];
@@ -77,6 +83,9 @@ export class AgentRunner {
     const r = await tools.run(call);
     this.ui.step(call.id, r.title || label, r.ok ? 'ok' : 'error', r.detail || (r.ok ? undefined : r.output.split('\n')[0].slice(0, 160)));
     results.set(call.id, r.output);
+    if (r.ok && ['edit_file', 'write_file'].includes(call.function.name)) {
+      try { this.ui.fileEdited?.(JSON.parse(call.function.arguments || '{}').path); } catch { /* ignore */ }
+    }
   }
 }
 
@@ -90,13 +99,15 @@ function describe(name: string, a: any): string {
     case 'write_file': return `Write ${a.path}`;
     case 'delete_file': return `Delete ${a.path}`;
     case 'run_command': return `Run ${String(a.command || '').slice(0, 60)}`;
+    case 'remember': return `Remember: ${String(a.content || '').slice(0, 50)}`;
     default: return name;
   }
 }
 
 /** Keeps saved agent history small: drops bulky tool output from older turns. */
-export function compactHistory(history: AgentMessage[], keep = 80): AgentMessage[] {
-  const slice = history.slice(-keep);
+export function compactHistory(history: AgentMessage[], keep = 400): AgentMessage[] {
+  // Keeps message positions stable (checkpoints point into this list); only trims bulky output.
+  const slice = history.length > keep ? history.slice(-keep) : history.slice();
   while (slice.length && slice[0].role !== 'user') slice.shift();
   const lastUser = slice.map((m) => m.role).lastIndexOf('user');
   return slice.map((m, i) => (m.role === 'tool' && i < lastUser && m.content.length > 1500
