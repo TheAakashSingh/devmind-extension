@@ -1,8 +1,8 @@
 {
   "name": "devmind-ai",
-  "displayName": "DevMind AI \u2014 Coding Agent by SinghJi Tech",
+  "displayName": "DevMind AI — Coding Agent by SinghJi Tech",
   "description": "AI coding agent by SinghJi Tech: reads your codebase, edits across files with inline diffs, runs your tests, restores any checkpoint, and follows your project rules and memory. Works in VS Code, Cursor and Windsurf.",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "publisher": "DevmindAi",
   "license": "MIT",
   "engines": {

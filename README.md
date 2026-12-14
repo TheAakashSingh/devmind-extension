@@ -5,6 +5,12 @@
 
 ---
 
+## What's new in 2.6
+
+- **One-click sign in**: click *Sign in* in the DevMind panel, log in on devmind.singhjitech.com, and you're sent back to your editor connected. No API keys to copy.
+- **New look** that matches the DevMind website and dashboard.
+- DevMind is built by **SinghJi Tech** (singhjitech.com).
+
 ## What's new in 2.5
 
 - **Checkpoints**: every message gets a *Restore checkpoint* button that puts files and chat back to before that request.
