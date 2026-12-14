@@ -31,10 +31,15 @@ jobs:
       - name: Publish to Open VSX
         if: ${{ env.OVSX_PAT != '' && steps.ovsx.outputs.exists != 'true' }}
         run: npx -y ovsx@latest publish devmind-ai.vsix -p "$OVSX_PAT"
+      - name: Package for VS Code Marketplace (publisher devmind)
+        if: ${{ env.VSCE_PAT != '' }}
+        run: |
+          node -e "const f='package.json',p=require('./'+f);p.publisher='devmind';p.displayName='DevMind AI: Coding Agent';require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
+          npx -y @vscode/vsce@latest package --out devmind-ai-marketplace.vsix
       - name: Publish to VS Code Marketplace
         if: ${{ env.VSCE_PAT != '' }}
         continue-on-error: true
-        run: npx -y @vscode/vsce@latest publish --packagePath devmind-ai.vsix -p "$VSCE_PAT"
+        run: npx -y @vscode/vsce@latest publish --packagePath devmind-ai-marketplace.vsix -p "$VSCE_PAT"
       - uses: actions/upload-artifact@v4
         with:
           name: devmind-ai-vsix
