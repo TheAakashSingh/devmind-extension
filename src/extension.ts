@@ -12,6 +12,7 @@ import { getDiffProvider } from './providers/diffProvider';
 import { evaluateRisk, toRiskMarkdown } from './utils/riskEngine';
 import { runHybridImplementPlan } from './utils/planExecutor';
 import { codeQualityIssues } from './utils/qualityGuards';
+import { getApiKey, setApiKey, initApiKeyStore, migrateKeyFromSettings, onApiKeyChanged } from './utils/apiKeyStore';
 import {
   collectProjectContext,
   collectFileContext,
@@ -144,11 +145,10 @@ async function openFileInEditor(filePath: string): Promise<void> {
 export function activate(context: vscode.ExtensionContext) {
   console.log('[DevMind] Extension activating...');
   const cfg = vscode.workspace.getConfiguration('devmind');
-  const apiKey = cfg.get<string>('apiKey', '');
   const serverUrl = cfg.get<string>('serverUrl', DEFAULT_SERVER);
   const dashboardUrl = cfg.get<string>('dashboardUrl', DEFAULT_DASHBOARD);
 
-  client = new DeepSeekClient(serverUrl, apiKey);
+  client = new DeepSeekClient(serverUrl, '');
   usage = new UsageTracker(context);
   sidebar = new SidebarProvider(context, context.extensionUri, client, usage, dashboardUrl);
 
@@ -168,7 +168,7 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(bar);
 
   function refreshBar() {
-    const key = vscode.workspace.getConfiguration('devmind').get<string>('apiKey', '');
+    const key = getApiKey();
     const inline = vscode.workspace.getConfiguration('devmind').get<boolean>('enableInline', true);
     if (!key) {
       bar.text = '$(sparkle) DevMind';
@@ -190,7 +190,7 @@ export function activate(context: vscode.ExtensionContext) {
   }
 
   async function syncPlan() {
-    const key = vscode.workspace.getConfiguration('devmind').get<string>('apiKey', '');
+    const key = getApiKey();
     if (!key) {
       usage.setPlan('free');
       refreshBar();
@@ -458,7 +458,7 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.ViewColumn.Active,
         { enableScripts: true, retainContextWhenHidden: true }
       );
-      const hasKey = Boolean(vscode.workspace.getConfiguration('devmind').get<string>('apiKey', ''));
+      const hasKey = Boolean(getApiKey());
       const inline = vscode.workspace.getConfiguration('devmind').get<boolean>('enableInline', true);
       const plan = usage.getPlan();
       const remaining = usage.getRemaining();
@@ -498,8 +498,7 @@ export function activate(context: vscode.ExtensionContext) {
         ignoreFocusOut: true,
       });
       if (!key) return;
-      await vscode.workspace.getConfiguration('devmind').update('apiKey', key, true);
-      client.setKey(key);
+      await setApiKey(key);
       await syncPlan();
       vscode.window.showInformationMessage('DevMind connected! Open the sidebar to start coding with AI.');
     }),
@@ -507,8 +506,7 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('devmind.signOut', async () => {
       const confirm = await vscode.window.showWarningMessage('Sign out of DevMind AI?', { modal: true }, 'Sign out');
       if (confirm !== 'Sign out') return;
-      await vscode.workspace.getConfiguration('devmind').update('apiKey', '', true);
-      client.setKey('');
+      await setApiKey('');
       usage.setPlan('free');
       await syncPlan();
       vscode.window.showInformationMessage('Signed out of DevMind AI.');
@@ -517,22 +515,29 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.workspace.onDidChangeConfiguration(async (e) => {
       if (!e.affectsConfiguration('devmind')) return;
       const c = vscode.workspace.getConfiguration('devmind');
-      client.updateConfig(c.get<string>('serverUrl', serverUrl), c.get<string>('apiKey', ''));
+      if (e.affectsConfiguration('devmind.apiKey')) await migrateKeyFromSettings();
+      client.updateConfig(c.get<string>('serverUrl', serverUrl), getApiKey());
       await syncPlan();
     })
   );
 
+  onApiKeyChanged((key) => { client.setKey(key); sidebar.refresh(); });
+
   console.log('[DevMind] Activation complete, checking API key...');
-  if (!apiKey) {
-    setTimeout(() => vscode.commands.executeCommand('devmind.openOnboarding'), 1200);
-  } else {
+  void initApiKeyStore(context).then((apiKey) => {
+    client.setKey(apiKey);
+    sidebar.refresh();
+    if (!apiKey) {
+      setTimeout(() => vscode.commands.executeCommand('devmind.openOnboarding'), 1200);
+      return;
+    }
     void syncPlan();
     void client.validate().then((v) => {
       if (!v.valid) {
         vscode.window.showWarningMessage('DevMind: Stored API key looks invalid. Run DevMind: Set API Key.');
       }
     }).catch(() => { });
-  }
+  });
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

@@ -276,7 +276,7 @@
       "properties": {
         "devmind.apiKey": {
           "type": "string",
-          "description": "DevMind API key (from dashboard)",
+          "description": "Deprecated: run \"DevMind: Set API Key\" instead. A key entered here is moved to secure storage and cleared from settings.",
           "default": ""
         },
         "devmind.serverUrl": {

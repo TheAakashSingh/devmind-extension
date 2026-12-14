@@ -1,4 +1,5 @@
 import * as fs     from 'fs';
+import { getApiKey } from '../utils/apiKeyStore';
 import * as path   from 'path';
 import * as vscode from 'vscode';
 import { DeepSeekClient }            from '../utils/deepseekClient';
@@ -250,7 +251,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     attachments:    Attachment[],
     mentionedFiles: Array<{ path: string }>
   ) {
-    const apiKey = vscode.workspace.getConfiguration('devmind').get<string>('apiKey', '');
+    const apiKey = getApiKey();
     if (!apiKey) {
       this.post({ type: 'error', text: 'Connect your account — click the account icon or run DevMind: Set API Key.' });
       return;
@@ -539,7 +540,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   }
 
   private sendUsage() {
-    const apiKey = vscode.workspace.getConfiguration('devmind').get<string>('apiKey', '');
+    const apiKey = getApiKey();
     let proj;
     try { proj = collectProjectContext(); } catch { proj = { framework: '', language: 'typescript', database: 'none', authSystem: 'none' } as any; }
     const indexer = getIndexer();
@@ -561,7 +562,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   // ── Build HTML ─────────────────────────────────────────────────────────────
   private buildHtml(webview: vscode.Webview): string {
     const logoUri   = webview.asWebviewUri(vscode.Uri.joinPath(this.extensionUri, 'assets', 'logo.png')).toString();
-    const apiKey    = vscode.workspace.getConfiguration('devmind').get<string>('apiKey', '');
+    const apiKey    = getApiKey();
     const cspSource = webview.cspSource;
 
     const candidates = [

@@ -2,11 +2,11 @@
 const MODELS = {
   autocomplete: 'deepseek-chat',    // fast, cheap
   chat:         'deepseek-chat',    // reasoning
-  fix:          'deepseek-coder',   // code analysis
-  generate:     'deepseek-coder',   // structured generation
-  scaffold:     'deepseek-coder',   // large code generation
-  tests:        'deepseek-coder',   // test generation
-  refactor:     'deepseek-coder',   // code transformation
+  fix:          'deepseek-chat',   // code analysis
+  generate:     'deepseek-chat',   // structured generation
+  scaffold:     'deepseek-chat',   // large code generation
+  tests:        'deepseek-chat',   // test generation
+  refactor:     'deepseek-chat',   // code transformation
   explain:      'deepseek-chat',    // natural language
 };
 
@@ -258,20 +258,7 @@ export class DeepSeekClient {
     });
   }
 
-  // ── File utilities ─────────────────────────────────────────────────────────
-  async readFile(filePath: string): Promise<string> {
-    const res = await this.postJson<any>('/v1/files/read', { path: filePath });
-    return res.content ?? '';
-  }
 
-  async writeFile(filePath: string, content: string): Promise<{ success: boolean; message: string }> {
-    return await this.postJson<{ success: boolean; message: string }>('/v1/files/write', { path: filePath, content });
-  }
-
-  async searchFiles(query: string): Promise<Array<{ path: string; preview: string }>> {
-    const res = await this.postJson<any>('/v1/files/search', { query });
-    return res.results ?? [];
-  }
 
   // ── Validate API key ───────────────────────────────────────────────────────
   async validate(): Promise<{ valid: boolean; plan: string; remaining: number }> {
