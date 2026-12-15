@@ -1,9 +1,9 @@
 {
-  "name": "devmind-ai",
-  "displayName": "DevMind AI — Coding Agent by SinghJi Tech",
+  "name": "devmind-agent",
+  "displayName": "DevMind — AI Coding Agent by SinghJi Tech",
   "description": "AI coding agent by SinghJi Tech: reads your codebase, edits across files with inline diffs, runs your tests, restores any checkpoint, and follows your project rules and memory. Works in VS Code, Cursor and Windsurf.",
-  "version": "2.6.0",
-  "publisher": "DevmindAi",
+  "version": "1.0.0",
+  "publisher": "singhji-tech",
   "license": "MIT",
   "engines": {
     "vscode": "^1.85.0"
@@ -46,7 +46,7 @@
   ],
   "icon": "assets/logo.png",
   "galleryBanner": {
-    "color": "#0e0f11",
+    "color": "#171717",
     "theme": "dark"
   },
   "activationEvents": [
@@ -308,7 +308,7 @@
         "devmind.serverUrl": {
           "type": "string",
           "description": "Backend server URL",
-          "default": "https://api-devmind.singhjitech.com"
+          "default": "https://api.devmind.singhjitech.com"
         },
         "devmind.dashboardUrl": {
           "type": "string",

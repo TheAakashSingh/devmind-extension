@@ -218,11 +218,12 @@ export class DeepSeekClient {
     language:    string,
     onToken?:    (t: string) => void,
     intent:      'build' | 'debug' | 'refactor' | 'optimize' | 'secure' = 'build',
-    projectMemory = ''
+    projectMemory = '',
+    mode: 'ask' | 'command' = 'command'
   ): Promise<string> {
     const useStream = Boolean(onToken);
     if (!useStream) {
-      const res = await this.postJson<any>('/v1/chat', { model: MODELS.chat, messages, language, stream: false, intent, projectMemory }, 60_000);
+      const res = await this.postJson<any>('/v1/chat', { model: MODELS.chat, messages, language, stream: false, intent, projectMemory, mode }, 60_000);
       return (res.reply ?? '').trim();
     }
 
@@ -232,7 +233,7 @@ export class DeepSeekClient {
       fetch(this.buildUrl('/v1/chat'), {
         method: 'POST',
         headers: { 'x-api-key': this.apiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: MODELS.chat, messages, language, stream: true, intent, projectMemory }),
+        body: JSON.stringify({ model: MODELS.chat, messages, language, stream: true, intent, projectMemory, mode }),
       }).then(async (res) => {
         if (!res.ok) await this.parseError(res);
         if (!res.body) throw new Error('Empty response stream');

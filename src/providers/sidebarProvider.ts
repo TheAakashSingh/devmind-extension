@@ -322,7 +322,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       .map(a => `\n\n[Attached: ${a.name}]\n\`\`\`${a.language || ''}\n${a.content}\n\`\`\``)
       .join('');
 
-    const optimized = optimizePrompt(text, proj);
+    // Plain questions go as typed (Ask mode); slash commands get the expanded task prompt.
+    const isCommand = text.trim().startsWith('/') || text.startsWith('Generate: ');
+    const optimized = isCommand ? optimizePrompt(text, proj) : text;
     const fullText  = optimized + attContext;
 
     // Add codebase structure to first message if workspace is indexed
@@ -378,7 +380,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           if (this.streaming) this.post({ type: 'token', text: token });
         },
         this.intent,
-        this.projectMemory
+        this.projectMemory,
+        isCommand ? 'command' : 'ask'
       );
     } catch (err: any) {
       this.post({ type: 'thinking', show: false });

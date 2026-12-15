@@ -1,269 +1,70 @@
-# DevMind AI — VS Code Extension
+# DevMind — AI Coding Agent by SinghJi Tech
 
-> **The AI coding assistant that actually reads your entire codebase.**  
-> Multi-model AI architecture optimized for real coding workflows
+DevMind is an AI coding agent for VS Code, Cursor and Windsurf. Ask for a change in plain words: DevMind reads your project, edits every file the change needs, shows each edit as a diff you can keep or undo, and runs your build and tests to check its own work.
 
----
+Built by [SinghJi Tech](https://singhjitech.com) · Website: [devmind.singhjitech.com](https://devmind.singhjitech.com)
 
-## What's new in 2.6
+![DevMind agent panel in VS Code](https://devmind.singhjitech.com/shots/agent-panel.png)
 
-- **One-click sign in**: click *Sign in* in the DevMind panel, log in on devmind.singhjitech.com, and you're sent back to your editor connected. No API keys to copy.
-- **New look** that matches the DevMind website and dashboard.
-- DevMind is built by **SinghJi Tech** (singhjitech.com).
+## What DevMind does
 
-## What's new in 2.5
+- **Agent mode.** Describe the change. DevMind lists folders, reads and searches files, and edits across as many files as the task needs.
+- **Diff first.** Every edited file is highlighted in the editor: added lines in green, removed lines marked. Keep, Undo or open a side-by-side Diff per file, or Keep all / Undo all at once.
+- **Checkpoints.** Each request saves a checkpoint. One click restores your files and the chat to how they were before that request, including files the agent created.
+- **Runs your commands.** DevMind can run your build, tests and linter and fix what fails. It asks before running a command unless you turn on auto-run.
+- **Project rules.** DevMind follows `.devmind/rules.md`, `AGENTS.md`, `.cursorrules` and `.github/copilot-instructions.md`.
+- **Memory.** Tell it a lasting preference ("we use pnpm", "tests go next to the file") and it remembers it on your machine.
+- **Ask mode.** Questions and explanations without touching files.
+- **Inline autocomplete** while you type.
+- **Stays in your workspace.** The agent can't read or write outside the folder you opened.
 
-- **Checkpoints**: every message gets a *Restore checkpoint* button that puts files and chat back to before that request.
-- **Inline diffs**: added lines are highlighted in the editor, removed lines are marked, and Keep / Undo / Diff sit at the top of each changed file.
-- **Project rules**: DevMind follows `.devmind/rules.md`, `AGENTS.md` and `.cursorrules`.
-- **Memory**: tell the agent a lasting preference and it remembers it locally (Memory button in the chat).
+## Get started
 
-## What Makes DevMind Different
+1. Install **DevMind** from the VS Code Marketplace or Open VSX, or run:
+   ```bash
+   code --install-extension singhji-tech.devmind-agent
+   ```
+2. Click the DevMind icon in the Activity Bar, then **Sign in**.
+3. Log in on devmind.singhjitech.com with your Gmail address and the 6-digit code we email you. You're sent back to your editor, already connected. No API key to copy.
 
-| Feature | DevMind | GitHub Copilot | Cursor |
-|---------|---------|---------------|--------|
-| Full codebase indexing | ✅ Up to 1000 files | ❌ Context window only | ✅ |
-| `@file` mention in chat | ✅ Any file from index | ❌ | ✅ |
-| Accept / Reject diff view | ✅ Every code change | ❌ | ✅ |
-| Project-aware scaffolding | ✅ Detects framework/DB/auth | ❌ | ❌ |
-| One-command scaffolding | ✅ Auth, CRUD, API, Schema | ❌ | ❌ |
-| Multi-file refactor | ✅ With diff preview | ❌ | ✅ |
-| Gmail OTP login | ✅ Passwordless | ❌ | ❌ |
-| Pricing in INR | ✅ ₹499/mo | ❌ ₹1800+/mo | ❌ ₹1600+/mo || Multi-model routing | ✅ LLM + local models | ❌ | ❌ |
-| Real-time codebase sync | ✅ Live file watching | ❌ | ❌ |
-| Offline mode | ✅ Local model fallback | ❌ | ❌ |
-| Custom prompt library | ✅ Save/share prompts | ❌ | ❌ |
-| Team collaboration | ✅ Shared workspaces | ❌ | ❌ |
-| Code review assistant | ✅ PR comment generation | ❌ | ❌ |
-| Security scanning | ✅ Vulnerability detection | ❌ | ❌ |
-| Performance insights | ✅ Bottleneck analysis | ❌ | ❌ |
-| Verification loop (lint/test/build) | ✅       | ❌       | ❌      |
-| Autonomous auto-heal                | ✅       | ❌       | ❌      |
-| Risk-aware planning                 | ✅       | ❌       | ❌      |
-| PR-ready workflow generation        | ✅       | ❌       | ❌      |
-| Hybrid implement executor           | ✅       | ❌       | ❌      |
+## Plans
 
+| Plan | Price | Requests a day |
+|------|-------|----------------|
+| Free | ₹0 / $0 | 20 |
+| Solo | ₹799 / $9.99 a month | 100 |
+| Pro | ₹1,699 / $19.99 a month | 500 |
+| Team | ₹1,399 / $15.99 per seat a month | 2,000 |
 
----
+One agent request counts once, however many files it reads or edits. Manage your plan at [devmind.singhjitech.com](https://devmind.singhjitech.com).
 
-## Features
+## Keyboard shortcuts
 
-### 🔍 Full Codebase Indexing
-DevMind scans your entire workspace on startup — up to **1000 files** — ignoring `node_modules`, `dist`, `.git`, and other build artifacts. The index updates automatically when files change.
-
-Use the **file browser** (folder icon in toolbar) to see every indexed file and add them to chat context with one click.
-
-### @ File Mentions
-Type `@` in the chat input to instantly search your codebase. Arrow keys to navigate, Enter/Tab to select. The selected file is read and injected into the AI context automatically.
-
-```
-@userController    → searches and adds userController.ts to context
-@schema            → finds all schema files
-@auth              → finds auth-related files
-```
-
-### ✅ Accept / Reject Diff Flow
-Every code change DevMind proposes — fixes, refactors, generations — is shown as a **side-by-side VS Code diff**. You decide what gets applied. Nothing is ever written to disk without your approval.
-
-This is exactly how Augment and Cursor work. DevMind brings the same flow.
-
-### 🏗 Project-Aware Intelligence
-DevMind reads your `package.json`, `.env` files, and project structure to automatically detect:
-- **Framework**: Next.js, React, Express, NestJS, Django, Flask, FastAPI, and more
-- **Database**: MongoDB, PostgreSQL, MySQL, Prisma, TypeORM, Drizzle
-- **Auth**: JWT, NextAuth, Passport, Firebase, Supabase, Clerk
-
-Every AI response uses this context — no manual specification needed.
-
-### ⚡ Scaffold Anything
-Generate complete, production-ready modules in seconds:
-
-| Command | What it generates |
-|---------|-------------------|
-| Create Auth System | Register, login, logout, JWT refresh, middleware |
-| Create REST API | Full CRUD with validation and error handling |
-| Create CRUD Module | Model, controller, routes, validation |
-| Create DB Schema | Fields, types, indexes, relations |
-| Create Admin Panel | Admin routes with role middleware |
-| Create Express Server | Boilerplate with CORS, rate limiting, error handling |
-
-All scaffold output respects your detected framework and database.
-
-### 💬 AI Chat Sidebar
-- **Streaming responses** — see the answer as it's generated
-- **Full file context** — active file is always included automatically
-- **Slash commands** — `/explain`, `/fix`, `/refactor`, `/test`, `/scaffold`, `/generate`
-- **File attachments** — drag or click to attach any file
-- **Context bar** — shows detected framework, database, and auth at a glance
-- **Intent modes** — build, debug, refactor, optimize, secure
-- **Multi-chat sessions** — previous chats list with switch/delete support
-- **Persistent history** — chat state survives tab switches and reloads
-
-### 🧠 AI Studio (Account-Level Controls)
-From dashboard AI Studio, you can configure:
-- Default intent mode (build/debug/refactor/optimize/secure)
-- Project memory (architecture rules, conventions, constraints)
-- Auto-verify preference for reliability workflows
-- Preferred model temperature
-
-These preferences are applied across the product and synced into extension chat behavior.
-
-### 🔄 Multi-File Refactor
-Rename a service, update an interface, change a pattern — across your entire project. DevMind shows you exactly which files change and what changes before applying anything.
-
-### 🛡 Verification Loop (Lint/Test/Build)
-Run a full reliability pass directly from DevMind:
-- detects available `lint`, `test`, and `build` scripts across workspace packages
-- executes checks sequentially
-- generates a structured markdown verification report with pass/fail output
-- can auto-run after AI edits when enabled in AI Studio
-
-### ♻ Autonomous Auto-Heal Loop
-DevMind can run a full **fix -> verify -> retry** cycle:
-- first pass fix on selected code
-- run workspace verification (`lint/test/build`)
-- if checks fail, feed failures back for a second fix pass
-- show final verification report
-
-### 🤖 Hybrid Implement-Plan Executor
-Use `/implement-plan` to run a multi-step implementation workflow:
-- creates a task graph from your request
-- applies low-risk patches automatically
-- routes medium/high-risk patches through diff approval
-- runs verify + retry cycle before finishing
-
-### 📦 PR-Ready Workflow
-Generate a ready-to-edit PR draft with:
-- branch status overview
-- commit context snapshot
-- diff highlights
-- test-plan checklist for reviewers
-
-### 📋 Risk-Aware Planning
-Use DevMind to generate implementation plans before coding:
-- goals and scope
-- files likely to change
-- risk assessment (low/medium/high)
-- step-by-step execution plan
-- verification checklist
-
-### ✍ Inline Autocomplete
-Real-time AI suggestions as you type. Tab to accept. Context-aware using your actual project's framework and patterns. Works across TypeScript, JavaScript, Python, Go, Rust, Java, and 10+ more languages.
-
-### 🧪 Test Generation
-Select any function or class, press `Ctrl+Shift+T` — DevMind writes comprehensive unit tests including happy path, edge cases, error scenarios, and mocks.
-
----
-
-## Keyboard Shortcuts
-
-| Action | Windows/Linux | Mac |
-|--------|--------------|-----|
+| Action | Windows / Linux | Mac |
+|--------|-----------------|-----|
 | Explain selected code | `Ctrl+Shift+E` | `Cmd+Shift+E` |
-| Fix bugs | `Ctrl+Shift+F` | `Cmd+Shift+F` |
-| Generate function | `Ctrl+Shift+G` | `Cmd+Shift+G` |
-| Explain entire file | `Ctrl+Shift+D` | `Cmd+Shift+D` |
-| Generate tests | `Ctrl+Shift+T` | `Cmd+Shift+T` |
-| Scaffold module | `Ctrl+Shift+S` | `Cmd+Shift+S` |
+| Fix bugs in selection | `Ctrl+Shift+F` | `Cmd+Shift+F` |
+| Generate code | `Ctrl+Shift+G` | `Cmd+Shift+G` |
+| Explain current file | `Ctrl+Shift+D` | `Cmd+Shift+D` |
 
-Right-click any selected code for the full context menu.
+Right-click selected code for more actions, or type `/` in the chat for commands.
 
----
+## Settings
 
-## Getting Started
-
-### 1. Install the Extension
-Install from the VS Code Marketplace or run:
-```bash
-code --install-extension DevmindAi.devmind-ai
-```
-
-### 2. Sign Up (Free)
-1. Open the extension — click the **DevMind icon** in the Activity Bar
-2. Click **Open dashboard** to go to [app-devmind.singhjitech.com](https://app-devmind.singhjitech.com)
-3. Enter your **Gmail address** — no password required
-4. Enter the **6-digit OTP** sent to your Gmail
-5. Copy your **API key** from the dashboard
-
-### 3. Connect
-In VS Code, open the Command Palette (`Ctrl+Shift+P`) and run:
-```
-DevMind: Set API Key
-```
-Paste your API key. The extension connects immediately and starts indexing your workspace.
-
----
-
-## Plans & Pricing (International)
-
-| Plan | INR | USD | Requests/Day | Best For |
-|------|-----|-----|-------------|----------|
-| Free | ₹0 | $0 | 20 | Try it out |
-| Solo | ₹499/mo | $9/mo | 100 | Individual developers |
-| Pro | ₹999/mo | $19/mo | 500 | Power users |
-| Team | ₹799/seat/mo | $15/seat/mo | 2000 | Development teams |
-
-All plans include full codebase indexing, @ mentions, diff view, scaffolding, and multi-file refactor.
-
----
-
-## Slash Commands
-
-Type `/` in the chat to see all commands:
-
-| Command | Description |
-|---------|-------------|
-| `/explain` | Explain selected code |
-| `/explainfile` | Explain the entire active file |
-| `/fix` | Fix bugs in selected code |
-| `/refactor` | Refactor selected code |
-| `/test` | Generate unit tests |
-| `/generate [description]` | Generate code from a description |
-| `/scaffold` | Open the scaffolding picker |
-| `/plan` | Create risk-aware implementation plan |
-| `/verify` | Run lint/test/build verification loop |
-| `/autoheal` | Run autonomous fix+verify+retry cycle |
-| `/pr` | Generate PR-ready summary + test checklist |
-| `/implement-plan` | Execute hybrid multi-file implementation flow |
-| `/tree` | Refresh the file tree |
-| `/index` | Re-index the codebase |
-| `/clear` | Clear chat history |
-
----
+| Setting | Default | What it does |
+|---------|---------|--------------|
+| `devmind.agent.autoRunCommands` | `false` | Run terminal commands without asking each time |
+| `devmind.enableInline` | `true` | Inline autocomplete |
+| `devmind.inlineDelay` | `350` | Autocomplete delay in ms |
+| `devmind.dashboardUrl` | `https://devmind.singhjitech.com` | Dashboard used for sign in |
+| `devmind.serverUrl` | `https://api.devmind.singhjitech.com` | DevMind API |
 
 ## Privacy
 
-- Your code is **never stored** on DevMind servers
-- Requests are processed transiently and discarded
-- DevMind never trains on your repositories
-- Each session is fully isolated
+Your sign-in key is kept in your editor's secure storage. Code is sent to DevMind only as context for the request you make, and DevMind doesn't train on your code. Rules and memories stay in your repository and on your machine.
 
----
+## Support
 
-## Marketplace Tags (Global SEO)
+Email [official@singhjitech.com](mailto:official@singhjitech.com) or open an issue on [GitHub](https://github.com/TheAakashSingh/devmind-extension/issues).
 
-`ai code assistant`, `vscode ai`, `copilot alternative`, `cursor alternative`, `augment alternative`, `code generation`, `code refactor`, `debug assistant`, `unit test generator`, `autocomplete`, `software architect ai`, `full codebase context`, `project-aware ai`, `multi-file refactor`, `secure coding assistant`, `typescript ai`, `python ai`, `javascript ai`, `dev productivity`, `engineering workflow`.
-
----
-
-## Extension Settings
-
-| Setting | Default | Description |
-|---------|---------|-------------|
-| `devmind.apiKey` | — | Your DevMind API key |
-| `devmind.enableInline` | `true` | Enable inline autocomplete |
-| `devmind.inlineDelay` | `350` | Autocomplete trigger delay (ms) |
-| `devmind.contextLines` | `60` | Lines of context for autocomplete |
-| `devmind.projectAware` | `true` | Auto-detect framework/DB/auth |
-| `devmind.serverUrl` | Production URL | Custom backend URL |
-
----
-
-## Built by SinghJitech
-
-**Aakash Singh**, Founder · DevMind AI  
-Made in India 🇮🇳  
-
-Dashboard: [app-devmind.singhjitech.com](https://app-devmind.singhjitech.com)  
-API: [api-devmind.singhjitech.com](https://api-devmind.singhjitech.com)  
-Email: official@singhjitech.com
+DevMind is a product of **SinghJi Tech**.

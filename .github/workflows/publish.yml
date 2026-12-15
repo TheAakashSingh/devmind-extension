@@ -20,27 +20,35 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npx -y @vscode/vsce@latest package --out devmind-ai.vsix
+      - run: npx -y @vscode/vsce@latest package --out devmind-agent.vsix
+      - name: Which tokens are set
+        run: |
+          [ -n "$OVSX_PAT" ] && echo "OVSX_PAT: set" || echo "OVSX_PAT: missing"
+          [ -n "$VSCE_PAT" ] && echo "VSCE_PAT: set" || echo "VSCE_PAT: missing"
       - name: Check if this version is already on Open VSX
         id: ovsx
         run: |
           V=$(node -p "require('./package.json').version")
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://open-vsx.org/api/DevmindAi/devmind-ai/$V")
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-          if [ "$CODE" = "200" ]; then echo "exists=true" >> "$GITHUB_OUTPUT"; echo "v$V already on Open VSX, skipping"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://open-vsx.org/api/singhji-tech/devmind-agent/$V")
+          if [ "$CODE" = "200" ]; then echo "exists=true" >> "$GITHUB_OUTPUT"; echo "v$V already on Open VSX"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+      - name: Create Open VSX namespace singhji-tech
+        if: ${{ env.OVSX_PAT != '' && steps.ovsx.outputs.exists != 'true' }}
+        continue-on-error: true
+        run: npx -y ovsx@latest create-namespace singhji-tech -p "$OVSX_PAT"
       - name: Publish to Open VSX
         if: ${{ env.OVSX_PAT != '' && steps.ovsx.outputs.exists != 'true' }}
-        run: npx -y ovsx@latest publish devmind-ai.vsix -p "$OVSX_PAT"
-      - name: Package for VS Code Marketplace (publisher devmind)
-        if: ${{ env.VSCE_PAT != '' }}
+        run: npx -y ovsx@latest publish devmind-agent.vsix -p "$OVSX_PAT"
+      - name: Remove old DevmindAi.devmind-ai from Open VSX
+        if: ${{ env.OVSX_PAT != '' }}
+        continue-on-error: true
         run: |
-          node -e "const f='package.json',p=require('./'+f);p.publisher='devmind';p.displayName='DevMind AI: Coding Agent';require('fs').writeFileSync(f,JSON.stringify(p,null,2))"
-          npx -y @vscode/vsce@latest package --out devmind-ai-marketplace.vsix
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://open-vsx.org/api/DevmindAi/devmind-ai")
+          if [ "$CODE" = "200" ]; then npx -y ovsx@latest unpublish DevmindAi.devmind-ai -f -p "$OVSX_PAT"; else echo "Old extension already gone"; fi
       - name: Publish to VS Code Marketplace
         if: ${{ env.VSCE_PAT != '' }}
         continue-on-error: true
-        run: npx -y @vscode/vsce@latest publish --packagePath devmind-ai-marketplace.vsix -p "$VSCE_PAT"
+        run: npx -y @vscode/vsce@latest publish --packagePath devmind-agent.vsix -p "$VSCE_PAT"
       - uses: actions/upload-artifact@v4
         with:
-          name: devmind-ai-vsix
-          path: devmind-ai.vsix
+          name: devmind-agent.vsix
+          path: devmind-agent.vsix

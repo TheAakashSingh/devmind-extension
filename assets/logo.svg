@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="g" cx="0.78" cy="0.2" r="0.85">
+      <stop offset="0" stop-color="#2f6fd6" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#1b2d52" stop-opacity="0.25"/>
+      <stop offset="1" stop-color="#171717" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" rx="56" fill="#171717"/>
+  <rect width="256" height="256" rx="56" fill="url(#g)"/>
+  <rect x="1.5" y="1.5" width="253" height="253" rx="54.5" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="3"/>
+  <!-- prompt chevron -->
+  <path d="M62 84 L118 128 L62 172" fill="none" stroke="#f2f2f2" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- cursor -->
+  <rect x="134" y="160" width="62" height="22" rx="11" fill="#f2f2f2"/>
+  <!-- agent spark -->
+  <path d="M184 46 C187 66 192 71 212 74 C192 77 187 82 184 102 C181 82 176 77 156 74 C176 71 181 66 184 46 Z" fill="#4b8cf7"/>
+</svg>

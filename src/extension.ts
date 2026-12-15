@@ -26,7 +26,7 @@ let usage: UsageTracker;
 let sidebar: SidebarProvider;
 const execAsync = promisify(exec);
 
-const DEFAULT_SERVER = 'https://api-devmind.singhjitech.com';
+const DEFAULT_SERVER = 'https://api.devmind.singhjitech.com';
 const DEFAULT_DASHBOARD = 'https://devmind.singhjitech.com';
 
 // ── Enhanced Constants ──────────────────────────────────────────────────────
@@ -173,7 +173,7 @@ export function activate(context: vscode.ExtensionContext) {
     const inline = vscode.workspace.getConfiguration('devmind').get<boolean>('enableInline', true);
     if (!key) {
       bar.text = '$(sparkle) DevMind';
-      bar.tooltip = 'DevMind AI — click to connect';
+      bar.tooltip = 'DevMind — click to sign in';
       return;
     }
     const rem = usage.getRemaining();
@@ -181,7 +181,7 @@ export function activate(context: vscode.ExtensionContext) {
     const files = getIndexer()?.getFiles().length || 0;
     bar.text = `$(sparkle) DevMind ${rem}`;
     bar.tooltip = [
-      `DevMind AI v2.3 (Enhanced)`,
+      `DevMind by SinghJi Tech`,
       `Requests left: ${rem}`,
       `Plan: ${plan}`,
       `Inline: ${inline ? 'ON' : 'OFF'}`,
@@ -514,7 +514,7 @@ export function activate(context: vscode.ExtensionContext) {
 
     vscode.commands.registerCommand('devmind.setKey', async () => {
       const key = await vscode.window.showInputBox({
-        prompt: 'Paste your DevMind API key (from dashboard → API Keys)',
+        prompt: 'Paste your DevMind API key (Dashboard → Settings → Advanced)',
         placeHolder: 'dm_...',
         password: true,
         ignoreFocusOut: true,
@@ -575,7 +575,7 @@ export function activate(context: vscode.ExtensionContext) {
     client.setKey(apiKey);
     sidebar.refresh();
     if (!apiKey) {
-      setTimeout(() => vscode.commands.executeCommand('devmind.openOnboarding'), 1200);
+      setTimeout(() => vscode.commands.executeCommand('devmind.chatView.focus').then(undefined, () => vscode.commands.executeCommand('devmind.openOnboarding')), 1200);
       return;
     }
     void syncPlan();
@@ -992,109 +992,85 @@ function buildOnboardingHtml(
   inline: boolean,
   fileCount: number
 ): string {
+  const esc = (v: string) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+  const connected = hasApiKey
+    ? `<div class="stats">
+        <div><b>${esc(plan.toUpperCase())}</b><span>Plan</span></div>
+        <div><b>${remaining}</b><span>Requests left today</span></div>
+        <div><b>${fileCount}</b><span>Files indexed</span></div>
+        <div><b>${inline ? 'On' : 'Off'}</b><span>Autocomplete</span></div>
+      </div>
+      <div class="row">
+        <button class="primary" onclick="post('openSidebar')">Open DevMind chat</button>
+        <button onclick="post('openDashboard')">Usage and billing</button>
+        <button onclick="post('toggleInline')">Turn autocomplete ${inline ? 'off' : 'on'}</button>
+        <button onclick="post('reindex')">Re-index project</button>
+        <button class="ghost" onclick="post('signOut')">Sign out</button>
+      </div>`
+    : `<ol class="steps">
+        <li>Click <b>Sign in with browser</b>.</li>
+        <li>Log in on devmind.singhjitech.com with your Gmail and the 6-digit code we email you.</li>
+        <li>Your browser sends you back here, signed in. Nothing to copy or paste.</li>
+      </ol>
+      <div class="row">
+        <button class="primary" onclick="post('signIn')">Sign in with browser</button>
+        <button class="ghost" onclick="post('setKey')">I have an API key</button>
+      </div>`;
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline';"/>
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; color: #e2e8f0; background: #0d1117; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center; padding: 28px 16px; }
-  .card { width: 100%; max-width: 760px; background: #161b22; border: 1px solid rgba(255,255,255,.08); border-radius: 16px; padding: 28px; }
-  .badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 20px; background: rgba(79,142,247,.12); border: 1px solid rgba(79,142,247,.25); color: #7eb8f9; font-size: 11px; font-weight: 600; margin-bottom: 18px; }
-  .dot { width: 6px; height: 6px; border-radius: 50%; background: ${hasApiKey ? '#34d399' : '#f87171'}; }
-  h1 { font-size: 20px; font-weight: 700; color: #f1f5f9; margin-bottom: 8px; }
-  .sub { color: #8b909e; line-height: 1.65; margin-bottom: 22px; }
-  .stat-row { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
-  .stat { background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.07); border-radius: 8px; padding: 10px 14px; flex: 1; min-width: 110px; }
-  .stat-label { font-size: 10px; color: #666; margin-bottom: 3px; }
-  .stat-val { font-size: 18px; font-weight: 700; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  @media(max-width:560px) { .grid { grid-template-columns: 1fr; } }
-  .panel { background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); border-radius: 12px; padding: 18px; }
-  .panel-title { font-size: 11px; font-weight: 700; color: #cbd5e1; margin-bottom: 14px; text-transform: uppercase; letter-spacing: .05em; }
-  .steps { display: flex; flex-direction: column; gap: 9px; }
-  .step { display: flex; gap: 10px; align-items: flex-start; }
-  .sn { width: 20px; height: 20px; border-radius: 50%; background: rgba(79,142,247,.15); color: #7eb8f9; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
-  .st { font-size: 12px; color: #94a3b8; line-height: 1.55; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
-  button { display: inline-flex; align-items: center; gap: 5px; padding: 7px 13px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; border: none; font-family: inherit; transition: all .15s; }
-  .btn-p { background: #4f8ef7; color: #fff; } .btn-p:hover { background: #3b7ef6; }
-  .btn-s { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); color: #cbd5e1; } .btn-s:hover { background: rgba(255,255,255,.1); }
-  .btn-r { background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.3); color: #f87171; }
-  .kbds { display: flex; flex-direction: column; gap: 5px; }
-  .krow { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; border-radius: 5px; background: rgba(255,255,255,.03); }
-  .kdsc { font-size: 11px; color: #94a3b8; }
-  .kbd  { font-family: monospace; font-size: 10px; background: #21262d; padding: 2px 6px; border-radius: 3px; color: #7eb8f9; border: 1px solid rgba(255,255,255,.1); }
-  .footer { margin-top: 20px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.06); font-size: 11px; color: #555b6a; }
+  :root { --bg:#171717; --card:#212121; --line:#2e2e2e; --text:#ececec; --dim:#9b9b9b; --blue:#4b8cf7; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; display:grid; place-items:start center; padding:48px 20px; }
+  .wrap { width:100%; max-width:640px; }
+  .brand { display:flex; align-items:center; gap:12px; margin-bottom:28px; }
+  .mark { width:40px; height:40px; border-radius:11px; background:#0f0f0f; border:1px solid var(--line); display:grid; place-items:center; }
+  .brand b { font-size:16px; display:block; } .brand span { color:var(--dim); font-size:12px; }
+  h1 { font-size:26px; line-height:1.2; margin:0 0 8px; font-weight:600; letter-spacing:-0.01em; }
+  p.lead { color:var(--dim); margin:0 0 28px; max-width:52ch; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:24px; }
+  .steps { margin:0 0 22px; padding-left:20px; color:#cfcfcf; } .steps li { margin:6px 0; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; }
+  button { font:inherit; font-size:13px; border-radius:999px; padding:9px 16px; border:1px solid var(--line); background:#2a2a2a; color:var(--text); cursor:pointer; }
+  button:hover { background:#333; } button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  button.primary { background:var(--text); color:#121212; border-color:var(--text); font-weight:600; }
+  button.primary:hover { background:#fff; }
+  button.ghost { background:transparent; color:var(--dim); }
+  .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:22px; }
+  .stats div { background:#1b1b1b; border:1px solid var(--line); border-radius:12px; padding:12px; }
+  .stats b { display:block; font-size:18px; } .stats span { color:var(--dim); font-size:12px; }
+  .tips { margin-top:22px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .tip { border:1px solid var(--line); border-radius:12px; padding:14px; color:#cfcfcf; font-size:13px; }
+  .tip b { display:block; color:var(--text); margin-bottom:4px; }
+  kbd { font-family: ui-monospace, Menlo, monospace; font-size:12px; background:#2a2a2a; border:1px solid var(--line); border-radius:6px; padding:1px 6px; }
+  footer { margin-top:28px; color:var(--dim); font-size:12px; }
+  @media (max-width:560px){ .stats{grid-template-columns:1fr 1fr} .tips{grid-template-columns:1fr} }
 </style>
 </head>
 <body>
-<div class="card">
-  <div class="badge"><span class="dot"></span> DevMind AI by SinghJitech · v2.3</div>
-  <h1>${hasApiKey ? 'Account connected' : 'Connect your DevMind account'}</h1>
-  <p class="sub">Full codebase AI — reads all your files, writes directly to editor with accept/reject diff view. Now with enhanced file creation & 30min timeout!</p>
-
-  ${hasApiKey ? `
-  <div class="stat-row">
-    <div class="stat"><div class="stat-label">Plan</div><div class="stat-val">${plan.toUpperCase()}</div></div>
-    <div class="stat"><div class="stat-label">Requests left</div><div class="stat-val">${remaining}</div></div>
-    <div class="stat"><div class="stat-label">Inline</div><div class="stat-val" style="color:${inline ? '#34d399' : '#f87171'};font-size:14px">${inline ? 'ON' : 'OFF'}</div></div>
-    <div class="stat"><div class="stat-label">Files indexed</div><div class="stat-val">${fileCount}</div></div>
-  </div>` : ''}
-
-  <div class="grid">
-    <div class="panel">
-      <div class="panel-title">${hasApiKey ? 'What DevMind can do' : 'Getting started'}</div>
-      <div class="steps">
-        ${!hasApiKey ? `
-        <div class="step"><span class="sn">1</span><span class="st">Open the DevMind dashboard and enter your Gmail.</span></div>
-        <div class="step"><span class="sn">2</span><span class="st">Enter the 6-digit OTP sent to your Gmail inbox.</span></div>
-        <div class="step"><span class="sn">3</span><span class="st">Copy your API key from the dashboard API Keys page.</span></div>
-        <div class="step"><span class="sn">4</span><span class="st">Click "Paste API key" below — done!</span></div>
-        ` : `
-        <div class="step"><span class="sn">✦</span><span class="st">Reads entire codebase — @mention any file in chat.</span></div>
-        <div class="step"><span class="sn">✦</span><span class="st">Writes to editor with accept/reject diff view.</span></div>
-        <div class="step"><span class="sn">✦</span><span class="st">Scaffold Auth, CRUD, API, Schema in one command.</span></div>
-        <div class="step"><span class="sn">✦</span><span class="st">Multi-file refactor with side-by-side diff.</span></div>
-        <div class="step"><span class="sn">✦</span><span class="st">Inline autocomplete — Tab to accept suggestions.</span></div>
-        <div class="step"><span class="sn">✦</span><span class="st">Project-aware — knows your framework, DB, and auth.</span></div>
-        <div class="step"><span class="sn">✨</span><span class="st">NEW: Auto-creates files/directories with atomic writes.</span></div>
-        <div class="step"><span class="sn">⏱️</span><span class="st">NEW: 30-minute timeout for long operations.</span></div>
-        `}
-      </div>
-      <div class="actions">
-        ${hasApiKey ? `<button class="btn-p" onclick="post('openDashboard')">Open dashboard</button>` : `<button class="btn-p" onclick="post('signIn')">Sign in with browser</button>`}
-        <button class="btn-s" onclick="post('${hasApiKey ? 'signIn' : 'openDashboard'}')">${hasApiKey ? 'Switch account' : 'Create free account'}</button>
-        <button class="btn-s" onclick="post('setKey')">Use an API key</button>
-        ${hasApiKey ? `<button class="btn-s" onclick="post('openSidebar')">Open chat</button>` : ''}
-        ${hasApiKey ? `<button class="btn-s" onclick="post('toggleInline')">${inline ? 'Disable' : 'Enable'} inline</button>` : ''}
-        ${hasApiKey ? `<button class="btn-s" onclick="post('reindex')">Re-index codebase</button>` : ''}
-        ${hasApiKey ? `<button class="btn-r" onclick="post('signOut')">Sign out</button>` : ''}
-      </div>
-    </div>
-    <div class="panel">
-      <div class="panel-title">Keyboard shortcuts</div>
-      <div class="kbds">
-        <div class="krow"><span class="kdsc">Explain code</span><span class="kbd">Ctrl+Shift+E</span></div>
-        <div class="krow"><span class="kdsc">Fix bug</span><span class="kbd">Ctrl+Shift+F</span></div>
-        <div class="krow"><span class="kdsc">Generate</span><span class="kbd">Ctrl+Shift+G</span></div>
-        <div class="krow"><span class="kdsc">Explain file</span><span class="kbd">Ctrl+Shift+D</span></div>
-        <div class="krow"><span class="kdsc">Write tests</span><span class="kbd">Ctrl+Shift+T</span></div>
-        <div class="krow"><span class="kdsc">Scaffold</span><span class="kbd">Ctrl+Shift+S</span></div>
-      </div>
-      <div style="margin-top:12px;font-size:11px;color:#555b6a;line-height:1.7">
-        Use <strong style="color:#7eb8f9">@filename</strong> in chat to mention any file from your codebase.<br>
-        Use <strong style="color:#7eb8f9">/</strong> for slash commands (explain, fix, scaffold…).<br>
-        All commands in Command Palette → <strong style="color:#7eb8f9">DevMind</strong>.
-      </div>
-    </div>
+<div class="wrap">
+  <div class="brand">
+    <div class="mark"><svg width="24" height="24" viewBox="0 0 256 256"><path d="M62 84 L118 128 L62 172" fill="none" stroke="#f2f2f2" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/><rect x="134" y="160" width="62" height="24" rx="12" fill="#f2f2f2"/><path d="M184 46 C187 66 192 71 212 74 C192 77 187 82 184 102 C181 82 176 77 156 74 C176 71 181 66 184 46 Z" fill="#4b8cf7"/></svg></div>
+    <div><b>DevMind</b><span>by SinghJi Tech</span></div>
   </div>
-  <div class="footer">Aakash Singh, Founder · DevMind AI by SinghJitech · Made in India 🇮🇳 · v2.3 Enhanced</div>
+  <h1>${hasApiKey ? 'You’re signed in' : 'Sign in to start coding with DevMind'}</h1>
+  <p class="lead">${hasApiKey ? 'Ask DevMind to build, fix or explain anything in this project. In Agent mode it edits your files and shows each change as a diff you can keep or undo.' : 'DevMind reads your project, edits the files a change needs and shows every edit as a diff. Sign in once and it stays connected.'}</p>
+  <div class="card">${connected}</div>
+  <div class="tips">
+    <div class="tip"><b>Agent mode</b>Makes the change in your files, runs your tests, and saves a checkpoint you can restore.</div>
+    <div class="tip"><b>Ask mode</b>Answers questions about your code without touching files.</div>
+    <div class="tip"><b>Mention files</b>Type <kbd>@</kbd> in the chat to add a file to the conversation.</div>
+    <div class="tip"><b>Shortcuts</b><kbd>Ctrl+Shift+E</kbd> explain selection, <kbd>Ctrl+Shift+F</kbd> fix it.</div>
+  </div>
+  <footer>DevMind is a product of SinghJi Tech · devmind.singhjitech.com</footer>
 </div>
 <script>
-const vscode = acquireVsCodeApi();
-function post(t) { vscode.postMessage({ type: t }); }
+  const vscode = acquireVsCodeApi();
+  function post(t) { vscode.postMessage({ type: t }); }
 </script>
 </body>
 </html>`;
