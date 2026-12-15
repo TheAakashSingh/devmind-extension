@@ -1498,7 +1498,9 @@
     .plus { color:#4ade80; font-size:10.5px; } .minus { color:#f87171; font-size:10.5px; }
     .chg-r button { padding:2px 6px; }
 
-    .logo-mark { background: #ececec !important; color: #181818 !important; box-shadow: none !important; }
+    .logo-mark { background: #0f0f0f !important; border:1px solid var(--line2); box-shadow: none !important; }
+    .logo-mark::after { display:none !important; }
+    .logo-mark svg { width:16px !important; height:16px !important; }
     .csend { background: #ececec !important; color: #181818 !important; border-radius: 999px !important; }
     .cbox { border-radius: 14px !important; background: var(--bg2) !important; }
     .ubub { background: var(--bg3) !important; border: 1px solid var(--line) !important; }
@@ -1510,6 +1512,26 @@
     .mini-link { background:none; border:0; color:var(--txt2); font:inherit; font-size:10.5px; font-weight:600; cursor:pointer; padding:2px 5px; border-radius:4px; }
     .mini-link:hover { color:var(--txt); background:var(--bg3); }
     #mem-cnt:not(:empty) { background:var(--bg4); border-radius:8px; padding:0 5px; margin-left:2px; font-size:9.5px; }
+
+    .runbar { display:none; align-items:center; gap:8px; border:1px solid var(--line2); background:var(--bg2); border-radius:9px; padding:6px 8px; margin:0 0 6px; font-size:11.5px; }
+    .runbar.on { display:flex; }
+    .rb-dot { width:7px; height:7px; border-radius:50%; background:#4b8cf7; box-shadow:0 0 0 0 rgba(75,140,247,.6); animation:rbp 1.4s infinite; flex:0 0 auto; }
+    .runbar.paused .rb-dot { background:#f5b041; animation:none; }
+    @keyframes rbp { 0%{box-shadow:0 0 0 0 rgba(75,140,247,.55)} 70%{box-shadow:0 0 0 6px rgba(75,140,247,0)} 100%{box-shadow:0 0 0 0 rgba(75,140,247,0)} }
+    .rb-t { margin-right:auto; color:var(--txt2); }
+    .runbar button { font:inherit; font-size:10.5px; font-weight:600; border-radius:999px; padding:3px 10px; cursor:pointer; border:1px solid var(--line2); background:var(--bg3); color:var(--txt); }
+    .runbar button:hover { background:var(--bg4); }
+    .runbar button.danger:hover { border-color:#f87171; color:#f87171; }
+    .chg { max-height:none !important; overflow:hidden !important; }
+    .chg-h { cursor:pointer; user-select:none; border-bottom:0 !important; }
+    .chg.open .chg-h { border-bottom:1px solid var(--line) !important; }
+    .chg-h .tw { display:inline-block; width:10px; color:var(--txt3); transition:transform .15s; margin-right:2px; }
+    .chg.open .chg-h .tw { transform:rotate(90deg); }
+    .chg-list { display:none; max-height:150px; overflow:auto; }
+    .chg.open .chg-list { display:block; }
+    @media (prefers-reduced-motion: reduce) { .rb-dot { animation:none; } .chg-h .tw { transition:none; } }
+    .bav { background:#0f0f0f !important; border:1px solid var(--line2); }
+    .bav::after { display:none !important; }
   </style>
 </head>
 
@@ -1517,9 +1539,7 @@
 
   <div class="topbar">
     <div class="tl">
-      <div class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
-        </svg></div>
+      <div class="logo-mark"><svg viewBox="0 0 256 256" width="16" height="16"><path d="M62 84 L118 128 L62 172" fill="none" stroke="#f2f2f2" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><rect x="134" y="158" width="64" height="26" rx="13" fill="#f2f2f2"/><path d="M184 40 C187 64 193 70 216 74 C193 78 187 84 184 108 C181 84 175 78 152 74 C175 70 181 64 184 40 Z" fill="#4b8cf7"/></svg></div>
       <span class="brand-name">DevMind <span style="font-weight:500;color:var(--txt3);font-size:10.5px;margin-left:3px">by SinghJi Tech</span></span>
     </div>
     <button class="model-pill" style="border:1px solid var(--line2);" id="mpill"><span class="mdot"></span><span
@@ -1580,6 +1600,7 @@
     <div class="chat-col">
       <div class="msgs" id="msgs"></div>
       <div class="composer" id="comp">
+        <div class="runbar" id="runbar"><span class="rb-dot"></span><span class="rb-t" id="rb-t">DevMind is working…</span><button id="rb-pause" title="Pause after the current step">Pause</button><button id="rb-stop" class="danger" title="Stop the agent">Stop</button></div>
         <div class="chg" id="chg"></div>
         <div class="attstrip" id="attstrip"></div>
         <div class="mdrop" id="mdrop" style="display:none"></div>
@@ -1694,7 +1715,7 @@
     function icon(e) { var m = { ts: '🔷', tsx: '🔷', js: '🟡', jsx: '🟡', py: '🐍', go: '🐹', rs: '🦀', java: '☕', json: '📋', md: '📝', css: '🎨', html: '🌐', yaml: '⚙️', yml: '⚙️', sh: '📜', env: '🔑', sql: '🗃️' }; return m[e] || '📄'; }
 
     /* FIX #7 — Bot avatar always SVG, never <img __LOGO_URI__> */
-    var BAV = '<svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" width="11" height="11" style="position:relative;z-index:1"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>';
+    var BAV = '<svg viewBox="0 0 256 256" width="14" height="14" style="position:relative;z-index:1"><path d="M62 84 L118 128 L62 172" fill="none" stroke="#f2f2f2" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><rect x="134" y="158" width="64" height="26" rx="13" fill="#f2f2f2"/><path d="M184 40 C187 64 193 70 216 74 C193 78 187 84 184 108 C181 84 175 78 152 74 C175 70 181 64 184 40 Z" fill="#4b8cf7"/></svg>';
 
     /* ═══ SLASH DROP ═══ */
     var CMDS = [
@@ -1824,7 +1845,7 @@
         { c: 'r', t: 'Scaffold module', s: 'Create auth, CRUD, API in seconds', p: '/scaffold', icon: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 17.5h7M17.5 14v7"/>' },
       ];
       var div = document.createElement('div'); div.className = 'welcome';
-      var h = '<div class="wlogo"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" width="20" height="20" style="position:relative;z-index:1"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>'
+      var h = '<div class="wlogo" style="background:#0f0f0f;border:1px solid var(--line2)"><svg viewBox="0 0 256 256" width="24" height="24" style="position:relative;z-index:1"><path d="M62 84 L118 128 L62 172" fill="none" stroke="#f2f2f2" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><rect x="134" y="158" width="64" height="26" rx="13" fill="#f2f2f2"/><path d="M184 40 C187 64 193 70 216 74 C193 78 187 84 184 108 C181 84 175 78 152 74 C175 70 181 64 184 40 Z" fill="#4b8cf7"/></svg></div>'
         + '<h2>DevMind AI</h2><p>@ files from your codebase · / for commands · or just ask</p><div class="qal">';
       items.forEach(function (it) { h += '<div class="qa" data-p="' + esc(it.p) + '"><div class="qa-ic ' + it.c + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' + it.icon + '</svg></div><div class="qa-tx"><div class="qa-t">' + esc(it.t) + '</div><div class="qa-s">' + esc(it.s) + '</div></div><span class="qa-ar">›</span></div>'; });
       h += '</div>';
@@ -1873,7 +1894,13 @@
 
     /* ═══ SEND ═══ */
     function send() {
-      var text = inp.value.trim(); if (!text || sending) return;
+      var text = inp.value.trim(); if (!text) return;
+      if (agentRunning && MODE === 'agent') {
+        addUser(text); inp.value = ''; ar(); hideDrop();
+        vscode.postMessage({ type: 'chat', mode: 'agent', text: text, attachments: [], mentionedFiles: [] });
+        return;
+      }
+      if (sending) return;
       if (text.startsWith('/')) {
         var pts = text.slice(1).split(' '), cmd = pts[0].toLowerCase(), args = pts.slice(1).join(' ');
         inp.value = ''; ar(); hideDrop();
@@ -2028,17 +2055,21 @@
       bs[1].addEventListener('click', function () { d.classList.add('done'); vscode.postMessage({ type: 'agentApprove', id: m.id, approved: false }); });
       agentSteps().appendChild(d); scroll();
     }
+    var chgOpen = null;
     function renderChanges(files) {
-      if (!files || !files.length) { chgEl.classList.remove('on'); chgEl.innerHTML = ''; return; }
+      if (!files || !files.length) { chgEl.classList.remove('on', 'open'); chgEl.innerHTML = ''; chgOpen = null; return; }
       var add = 0, rem = 0; files.forEach(function (f) { add += f.added; rem += f.removed; });
-      var h = '<div class="chg-h"><span>' + files.length + ' file' + (files.length > 1 ? 's' : '') + ' changed <span class="plus">+' + add + '</span> <span class="minus">−' + rem + '</span></span><button data-a="undo">Undo all</button><button class="pri" data-a="keep">Keep all</button></div>';
+      if (chgOpen === null) chgOpen = files.length <= 3;
+      var h = '<div class="chg-h" data-a="toggle" title="Show or hide changed files"><span><i class="tw">▸</i>' + files.length + ' file' + (files.length > 1 ? 's' : '') + ' changed <span class="plus">+' + add + '</span> <span class="minus">−' + rem + '</span></span><button data-a="undo">Undo all</button><button class="pri" data-a="keep">Keep all</button></div><div class="chg-list">';
       files.forEach(function (f) {
         h += '<div class="chg-r" data-p="' + esc(f.path) + '"><span class="st ' + f.status + '">' + f.status[0] + '</span><span class="cp" title="Open diff">' + esc(f.path) + '</span><span class="plus">+' + f.added + '</span><span class="minus">−' + f.removed + '</span><button data-a="diff">Diff</button><button data-a="undo1">Undo</button><button data-a="keep1">Keep</button></div>';
       });
-      chgEl.innerHTML = h; chgEl.classList.add('on');
+      h += '</div>';
+      chgEl.innerHTML = h; chgEl.classList.add('on'); chgEl.classList.toggle('open', chgOpen);
     }
     chgEl.addEventListener('click', function (e) {
-      var t = e.target.closest('button, .cp'); if (!t) return;
+      var t = e.target.closest('button, .cp');
+      if (!t) { if (e.target.closest('.chg-h')) { chgOpen = !chgEl.classList.contains('open'); chgEl.classList.toggle('open', chgOpen); } return; }
       var row = t.closest('.chg-r'), p = row ? row.dataset.p : undefined, a = t.dataset.a || 'diff';
       if (a === 'keep') vscode.postMessage({ type: 'agentKeep' });
       else if (a === 'undo') vscode.postMessage({ type: 'agentUndo' });
@@ -2046,11 +2077,27 @@
       else if (a === 'undo1') vscode.postMessage({ type: 'agentUndo', path: p });
       else vscode.postMessage({ type: 'agentDiff', path: p });
     });
+    var runbar = document.getElementById('runbar'), rbT = document.getElementById('rb-t'), rbPause = document.getElementById('rb-pause'), agentRunning = false, agentPausedNow = false;
+    var defPh = inp.getAttribute('placeholder') || '';
+    function setRun(on) {
+      agentRunning = on; agentPausedNow = false;
+      runbar.classList.toggle('on', on); runbar.classList.remove('paused');
+      rbT.textContent = 'DevMind is working…'; rbPause.textContent = 'Pause';
+      inp.setAttribute('placeholder', on ? 'Add instructions for the agent while it works…' : defPh);
+      if (on) sendBtn.disabled = false;
+    }
+    rbPause.addEventListener('click', function () {
+      vscode.postMessage({ type: agentPausedNow ? 'agentResume' : 'agentPause' });
+      if (!agentPausedNow) { rbT.textContent = 'Pausing after the current step…'; }
+    });
+    document.getElementById('rb-stop').addEventListener('click', function () { rbT.textContent = 'Stopping…'; window.stopGen(); });
     document.getElementById('btn-mem').addEventListener('click', function () { vscode.postMessage({ type: 'openMemories' }); });
     document.getElementById('btn-rules').addEventListener('click', function () { vscode.postMessage({ type: 'openRules' }); });
     window.addEventListener('message', function (e) {
       var m = e.data; if (!m || !m.type) return;
-      if (m.type === 'agentStart') { remThink(); var us = msgsEl.querySelectorAll('.mrow.u'); if (m.checkpoint && us.length) addCpBtn(us[us.length - 1], m.checkpoint); curAgent = null; agentBox(); showThink(); return; }
+      if (m.type === 'agentPaused') { agentPausedNow = !!m.paused; runbar.classList.toggle('paused', agentPausedNow); rbT.textContent = agentPausedNow ? 'Paused. Add instructions below or resume.' : 'DevMind is working…'; rbPause.textContent = agentPausedNow ? 'Resume' : 'Pause'; if (agentPausedNow) remThink(); else showThink(); return; }
+      if (m.type === 'agentNoteQueued') { var n = document.createElement('div'); n.className = 'agent-text'; n.style.cssText = 'color:var(--txt2);font-size:11px'; n.textContent = 'Got it. The agent will use this from its next step.'; agentSteps().appendChild(n); scroll(); return; }
+      if (m.type === 'agentStart') { setRun(true); remThink(); var us = msgsEl.querySelectorAll('.mrow.u'); if (m.checkpoint && us.length) addCpBtn(us[us.length - 1], m.checkpoint); curAgent = null; agentBox(); showThink(); return; }
       if (m.type === 'restoreText') { if (m.text && !inp.value) { inp.value = m.text; ar(); inp.focus(); } return; }
       if (m.type === 'agentStep') { remThink(); agentStep(m); if (m.status !== 'running') showThink(); return; }
       if (m.type === 'agentText') { remThink(); agentText(m.text || ''); showThink(); return; }
@@ -2060,7 +2107,7 @@
         remThink();
         if (m.text) { var d = document.createElement('div'); d.className = 'agent-text'; d.innerHTML = md(m.text); agentBox().querySelector('.md').appendChild(d); }
         if (curAgent && !curAgent.querySelector('.astep') && !m.text) curAgent.remove();
-        curAgent = null; sending = false; sendBtn.disabled = false; scroll(); return;
+        curAgent = null; sending = false; sendBtn.disabled = false; setRun(false); scroll(); return;
       }
       if (m.type === 'chatSettings') { if (m.mode) setModeUI(m.mode); var mc = document.getElementById('mem-cnt'); if (mc && typeof m.memoryCount === 'number') mc.textContent = m.memoryCount ? String(m.memoryCount) : ''; }
     });

@@ -117,6 +117,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           case 'openDashboard':   vscode.env.openExternal(vscode.Uri.parse(this.dashboardUrl)); break;
           case 'setKey':          vscode.commands.executeCommand('devmind.setKey'); break;
           case 'signIn':          vscode.commands.executeCommand('devmind.signIn'); break;
+          case 'agentPause':      this.runner?.pause(); break;
+          case 'agentResume':     this.runner?.resume(); break;
           case 'stopGeneration':
             this.streaming = false;
             this.runner?.cancel();
@@ -632,7 +634,15 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       this.post({ type: 'error', text: 'Open a folder first. Agent mode works on a workspace folder (or switch to Ask mode).' });
       return;
     }
-    if (this.runner) { this.post({ type: 'warning', text: 'The agent is still working. Press Stop first.' }); return; }
+    if (this.runner) {
+      // Sent while the agent is working: hand it to the agent as guidance for its next step.
+      this.runner.addNote(text);
+      const s0 = this.getActiveSession();
+      s0.messages.push({ role: 'user', content: text });
+      this.persistSessions();
+      this.post({ type: 'agentNoteQueued' });
+      return;
+    }
 
     const session = this.getActiveSession();
     const history: AgentMessage[] = session.agent ? [...session.agent] : [];
@@ -652,6 +662,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       step: (id, title, status, detail) => this.post({ type: 'agentStep', id, title, status, detail }),
       changes: (files) => this.post({ type: 'agentChanges', files }),
       remember: async (t, s) => { await this.memory.add(t, s); this.sendChatSettings(); },
+      paused: (p) => this.post({ type: 'agentPaused', paused: p }),
       fileEdited: (rel) => {
         if (!rel || this.openedThisTurn.size >= 3 || this.openedThisTurn.has(rel)) return;
         this.openedThisTurn.add(rel);

@@ -15,6 +15,7 @@ export interface AgentUI {
   approveCommand(command: string, cwd: string): Promise<boolean>;
   remember(text: string, scope: 'project' | 'global'): Promise<void>;
   fileEdited?(rel: string): void;
+  paused?(isPaused: boolean): void;
 }
 
 const MAX_STEPS = 35;
@@ -22,6 +23,9 @@ const READ_ONLY = new Set(['list_dir', 'read_file', 'find_files', 'search_code']
 
 export class AgentRunner {
   private cancelled = false;
+  private paused = false;
+  private resumeWaiters: Array<() => void> = [];
+  private notes: string[] = [];
 
   constructor(
     private readonly client: DeepSeekClient,
@@ -30,7 +34,28 @@ export class AgentRunner {
     private readonly ui: AgentUI,
   ) {}
 
-  cancel() { this.cancelled = true; }
+  cancel() { this.cancelled = true; this.resume(); }
+
+  /** Pause before the next model call or file edit. Work already in flight finishes first. */
+  pause() { if (!this.cancelled) { this.paused = true; this.ui.paused?.(true); } }
+
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    this.ui.paused?.(false);
+    const w = this.resumeWaiters; this.resumeWaiters = [];
+    w.forEach((fn) => fn());
+  }
+
+  isPaused() { return this.paused; }
+
+  /** A message the user sent while the agent was working; it's given to the model before its next step. */
+  addNote(text: string) { const t = text.trim(); if (t) this.notes.push(t); }
+
+  private waitIfPaused(): Promise<void> {
+    if (!this.paused || this.cancelled) return Promise.resolve();
+    return new Promise((resolve) => this.resumeWaiters.push(resolve));
+  }
 
   /** Runs one user request to completion. Mutates and returns the conversation. */
   async run(history: AgentMessage[], userContent: string, opts: { intent: string; projectMemory: string; rules?: string; memories?: string }): Promise<string> {
@@ -45,7 +70,12 @@ export class AgentRunner {
     let turnId = '';
     let finalText = '';
     for (let step = 0; step < MAX_STEPS; step++) {
+      await this.waitIfPaused();
       if (this.cancelled) { finalText = finalText || '_Stopped._'; break; }
+      if (this.notes.length) {
+        const extra = this.notes.splice(0).join('\n\n');
+        history.push({ role: 'user', content: `Update from the user while you were working (follow it from here on):\n${extra}` });
+      }
       const res = await this.client.agentStep({
         messages: history, turnId: turnId || undefined, intent: opts.intent, projectMemory: opts.projectMemory,
         rules: opts.rules || undefined, memories: opts.memories || undefined,
@@ -64,6 +94,7 @@ export class AgentRunner {
       const serial = calls.filter((c) => !READ_ONLY.has(c.function.name));
       await Promise.all(parallel.map((c) => this.exec(tools, c, results)));
       for (const c of serial) {
+        await this.waitIfPaused();
         if (this.cancelled) { results.set(c.id, 'Cancelled by the user.'); continue; }
         await this.exec(tools, c, results);
       }

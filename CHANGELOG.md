@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+- Pause and resume the agent while it works, or stop it, from the bar above the input.
+- Send extra instructions while the agent is working; it picks them up on its next step.
+- The changed-files list folds into one line and opens with a click, so a long list no longer covers the chat.
+- DevMind logo now shows in the activity bar and the panel header.
+
 ## 1.0.0
 
 First release under SinghJi Tech (`singhji-tech.devmind-agent`).
