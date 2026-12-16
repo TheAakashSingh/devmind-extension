@@ -38,12 +38,6 @@ jobs:
       - name: Publish to Open VSX
         if: ${{ env.OVSX_PAT != '' && steps.ovsx.outputs.exists != 'true' }}
         run: npx -y ovsx@latest publish devmind-agent.vsix -p "$OVSX_PAT"
-      - name: Remove old DevmindAi.devmind-ai from Open VSX
-        if: ${{ env.OVSX_PAT != '' }}
-        continue-on-error: true
-        run: |
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' "https://open-vsx.org/api/DevmindAi/devmind-ai")
-          if [ "$CODE" = "200" ]; then npx -y ovsx@latest unpublish DevmindAi.devmind-ai -f -p "$OVSX_PAT"; else echo "Old extension already gone"; fi
       - name: Publish to VS Code Marketplace
         if: ${{ env.VSCE_PAT != '' }}
         continue-on-error: true
