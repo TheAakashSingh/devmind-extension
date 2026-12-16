@@ -1681,7 +1681,7 @@
        also false (strict equality). Correct form: just use the
        substituted value directly as a boolean expression.
        ═══════════════════════════════════════════════════════════ */
-    var HAS_API_KEY = __HAS_API_KEY__ === 'true';
+    var HAS_API_KEY = String(__HAS_API_KEY__) === 'true';
 
     var vscode = (typeof acquireVsCodeApi !== 'undefined')
       ? acquireVsCodeApi()
@@ -2008,6 +2008,7 @@
       if (m.type === 'fileTree') { allFiles = m.files || []; fpCnt.textContent = allFiles.length; document.getElementById('ctx-fc').textContent = allFiles.length + ' files'; if (fpOpen) renderFL(allFiles, fpSrch.value.trim()); return; }
       if (m.type === 'usage') {
         HAS_API_KEY = !!m.hasApiKey;
+        var cc = document.querySelector('.conn-card'); if (cc && HAS_API_KEY) cc.remove();
         ulbl.textContent = m.hasApiKey ? (m.remaining + ' left · ' + (m.plan || 'free').toUpperCase()) : 'Not connected';
         if (m.language) document.getElementById('ctx-lang').textContent = m.language.toUpperCase().slice(0, 4);
         if (m.framework && m.framework !== 'Node.js') { document.getElementById('ctx-fw').textContent = m.framework; document.getElementById('ctx-fw-p').style.display = ''; }
