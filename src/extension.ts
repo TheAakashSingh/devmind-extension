@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import { ClientToCode } from './proposal/clientToCode';
 import * as path from 'path';
 import * as fs from 'fs';
 import { exec } from 'child_process';
@@ -152,6 +153,7 @@ export function activate(context: vscode.ExtensionContext) {
   client = new DeepSeekClient(serverUrl, '');
   usage = new UsageTracker(context);
   sidebar = new SidebarProvider(context, context.extensionUri, client, usage, dashboardUrl);
+  new ClientToCode(context, client, sidebar).register();
 
   // ── Init codebase indexer ──────────────────────────────────────────────────
   const indexer = initIndexer(context);
@@ -547,6 +549,12 @@ export function activate(context: vscode.ExtensionContext) {
 
   context.subscriptions.push(vscode.window.registerUriHandler({
     async handleUri(uri: vscode.Uri) {
+      if (uri.path === '/prompt') {
+        // Text from voice input or a link. It only fills the chat box; the user reviews and presses send.
+        const text = String(new URLSearchParams(uri.query).get('text') || '').replace(/[\u0000-\u0008\u000B-\u001F]/g, '').slice(0, 6000).trim();
+        if (text) await sidebar.fillPrompt(text);
+        return;
+      }
       if (uri.path !== '/auth') return;
       const q = new URLSearchParams(uri.query);
       const saved = context.globalState.get<{ state: string; at: number }>('devmind.signInState');

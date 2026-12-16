@@ -2,7 +2,7 @@
   "name": "devmind-agent",
   "displayName": "DevMind — AI Coding Agent by SinghJi Tech",
   "description": "AI coding agent by SinghJi Tech: reads your codebase, edits across files with inline diffs, runs your tests, restores any checkpoint, and follows your project rules and memory. Works in VS Code, Cursor and Windsurf.",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "publisher": "singhji-tech",
   "license": "MIT",
   "engines": {
@@ -214,6 +214,38 @@
         "command": "devmind.rules",
         "title": "Edit Project Rules",
         "category": "DevMind"
+      },
+      {
+        "command": "devmind.proposal.new",
+        "title": "New Proposal from Client Requirement",
+        "category": "DevMind",
+        "icon": "$(note)"
+      },
+      {
+        "command": "devmind.proposal.open",
+        "title": "Open Project Plan",
+        "category": "DevMind",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "devmind.proposal.buildNext",
+        "title": "Build Next Task from Plan",
+        "category": "DevMind"
+      },
+      {
+        "command": "devmind.proposal.change",
+        "title": "Add Client Change Request",
+        "category": "DevMind"
+      },
+      {
+        "command": "devmind.proposal.report",
+        "title": "Write Weekly Client Update",
+        "category": "DevMind"
+      },
+      {
+        "command": "devmind.proposal.export",
+        "title": "Export Proposal (Word)",
+        "category": "DevMind"
       }
     ],
     "keybindings": [
@@ -276,6 +308,13 @@
         {
           "command": "devmind.explainFile",
           "group": "devmind@5"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "devmind.proposal.open",
+          "when": "view == devmind.chatView",
+          "group": "navigation@0"
         }
       ]
     },
@@ -344,6 +383,49 @@
           "type": "boolean",
           "default": false,
           "description": "Let the agent run terminal commands (build, test, lint) without asking each time."
+        },
+        "devmind.replyLanguage": {
+          "type": "string",
+          "enum": [
+            "english",
+            "hindi",
+            "hinglish"
+          ],
+          "enumDescriptions": [
+            "Answers in English",
+            "Answers in simple Hindi (Devanagari); code stays in English",
+            "Answers in Hinglish (Roman Hindi and English mix)"
+          ],
+          "default": "english",
+          "description": "Language for DevMind's answers and explanations. Code, file names and commands always stay in English."
+        },
+        "devmind.proposal.dayRate": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "description": "Price of one developer-day, used for quotes in proposals."
+        },
+        "devmind.proposal.hoursPerDay": {
+          "type": "number",
+          "default": 8,
+          "minimum": 1,
+          "maximum": 24,
+          "description": "Working hours in a developer-day, used to turn hours into days."
+        },
+        "devmind.proposal.currency": {
+          "type": "string",
+          "default": "INR",
+          "description": "Currency for quotes, as a 3-letter code such as INR or USD."
+        },
+        "devmind.proposal.companyName": {
+          "type": "string",
+          "default": "",
+          "description": "Your company name, shown on proposals and client updates."
+        },
+        "devmind.proposal.contactEmail": {
+          "type": "string",
+          "default": "",
+          "description": "Contact email shown at the end of proposals."
         }
       }
     }

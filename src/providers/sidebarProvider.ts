@@ -114,6 +114,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           case 'searchFiles':     this.sendFileSearch(msg.query || ''); break;
           case 'readFile':        this.sendFileContent(msg.path); break;
           case 'openOnboarding':  vscode.commands.executeCommand('devmind.openOnboarding'); break;
+          case 'openVoice':       vscode.env.openExternal(vscode.Uri.parse(this.dashboardUrl.replace(/\/$/, '') + '/voice')); break;
           case 'openDashboard':   vscode.env.openExternal(vscode.Uri.parse(this.dashboardUrl)); break;
           case 'setKey':          vscode.commands.executeCommand('devmind.setKey'); break;
           case 'signIn':          vscode.commands.executeCommand('devmind.signIn'); break;
@@ -240,6 +241,10 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   // ── Slash command router ──────────────────────────────────────────────────
   private async handleSlash(command: string, args: string) {
     const map: Record<string, string> = {
+      proposal:    'devmind.proposal.new',
+      plan:        'devmind.proposal.open',
+      nexttask:    'devmind.proposal.buildNext',
+      clientupdate:'devmind.proposal.report',
       explain:     'devmind.explain',
       explainfile: 'devmind.explainFile',
       fix:         'devmind.fix',
@@ -248,7 +253,6 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       tests:       'devmind.generateTests',
       scaffold:    'devmind.scaffold',
       verify:      'devmind.verifyWorkspace',
-      plan:        'devmind.plan',
       autoheal:    'devmind.autoHeal',
       pr:          'devmind.prSummary',
       'implement-plan': 'devmind.implementPlan',
@@ -762,6 +766,24 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   }
 
   private post(msg: object) { this.view?.webview.postMessage(msg); }
+
+  /** Open the panel and send a prompt to Agent mode as if the user typed it. */
+  public async runAgentTask(text: string) {
+    await vscode.commands.executeCommand('devmind.chatView.focus');
+    for (let i = 0; i < 40 && !this.view; i++) await new Promise(r => setTimeout(r, 100));
+    if (!this.view) { vscode.window.showWarningMessage('Open the DevMind panel and try again.'); return; }
+    await new Promise(r => setTimeout(r, 300));
+    this.post({ type: 'runPrompt', text, mode: 'agent' });
+  }
+
+  /** Put text into the chat box without sending it. Used by voice input and links. */
+  public async fillPrompt(text: string) {
+    await vscode.commands.executeCommand('devmind.chatView.focus');
+    for (let i = 0; i < 40 && !this.view; i++) await new Promise(r => setTimeout(r, 100));
+    if (!this.view) { vscode.window.showWarningMessage('Open the DevMind panel and try again.'); return; }
+    await new Promise(r => setTimeout(r, 300));
+    this.post({ type: 'fillPrompt', text });
+  }
 
   // ── Build HTML ─────────────────────────────────────────────────────────────
   private buildHtml(webview: vscode.Webview): string {

@@ -14,6 +14,8 @@ Built by [SinghJi Tech](https://singhjitech.com) · Website: [devmind.singhjitec
 - **Runs your commands.** DevMind can run your build, tests and linter and fix what fails. It asks before running a command unless you turn on auto-run.
 - **Project rules.** DevMind follows `.devmind/rules.md`, `AGENTS.md`, `.cursorrules` and `.github/copilot-instructions.md`.
 - **Memory.** Tell it a lasting preference ("we use pnpm", "tests go next to the file") and it remembers it on your machine.
+- **Client-to-code.** Turn a client's brief (PDF, Word, email) into a scoped plan with hour ranges, a priced Word proposal and a task list the agent builds one task at a time. Change requests get re-estimated; weekly client updates are written from your commits. Type `/proposal` to start.
+- **Hindi and Hinglish.** Replies in Hindi or Hinglish if you choose, and voice input in all three. Code stays in English.
 - **Ask mode.** Questions and explanations without touching files.
 - **Inline autocomplete** while you type.
 - **Stays in your workspace.** The agent can't read or write outside the folder you opened.
@@ -36,7 +38,7 @@ Built by [SinghJi Tech](https://singhjitech.com) · Website: [devmind.singhjitec
 | Pro | ₹1,699 / $19.99 a month | 500 |
 | Team | ₹1,399 / $15.99 per seat a month | 2,000 |
 
-One agent request counts once, however many files it reads or edits. Manage your plan at [devmind.singhjitech.com](https://devmind.singhjitech.com).
+One agent request counts once, however many files it reads or edits. Paid plans also include a fair-use monthly AI allowance; normal daily coding stays well inside it. Manage your plan at [devmind.singhjitech.com](https://devmind.singhjitech.com).
 
 ## Keyboard shortcuts
 
@@ -54,6 +56,8 @@ Right-click selected code for more actions, or type `/` in the chat for commands
 | Setting | Default | What it does |
 |---------|---------|--------------|
 | `devmind.agent.autoRunCommands` | `false` | Run terminal commands without asking each time |
+| `devmind.replyLanguage` | `english` | Reply in English, Hindi or Hinglish |
+| `devmind.proposal.dayRate` | `0` | Your day rate for proposal prices (asked the first time) |
 | `devmind.enableInline` | `true` | Inline autocomplete |
 | `devmind.inlineDelay` | `350` | Autocomplete delay in ms |
 | `devmind.dashboardUrl` | `https://devmind.singhjitech.com` | Dashboard used for sign in |

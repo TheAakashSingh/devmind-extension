@@ -1,3 +1,4 @@
+import * as vscode from 'vscode';
 // ── Model routing — right model for right task ────────────────────────────────
 const MODELS = {
   autocomplete: 'deepseek-chat',    // fast, cheap
@@ -19,6 +20,8 @@ class DevMindHttpError extends Error {
     super(message);
   }
 }
+
+const replyLanguage = () => vscode.workspace.getConfiguration('devmind').get<string>('replyLanguage', 'english');
 
 export class DeepSeekClient {
   constructor(private serverUrl: string, private apiKey: string) {
@@ -77,7 +80,7 @@ export class DeepSeekClient {
 
   async agentStep(body: { messages: unknown[]; turnId?: string; intent?: string; projectMemory?: string; rules?: string; memories?: string }):
     Promise<{ turnId: string; message: { role: 'assistant'; content: string | null; tool_calls?: any[] }; finishReason: string | null }> {
-    return await this.postJson('/v1/agent/step', body, 240_000);
+    return await this.postJson('/v1/agent/step', { ...body, replyLanguage: replyLanguage() }, 240_000);
   }
 
   private async getJson<T>(route: string, timeoutMs = 60_000): Promise<T> {
@@ -223,7 +226,7 @@ export class DeepSeekClient {
   ): Promise<string> {
     const useStream = Boolean(onToken);
     if (!useStream) {
-      const res = await this.postJson<any>('/v1/chat', { model: MODELS.chat, messages, language, stream: false, intent, projectMemory, mode }, 60_000);
+      const res = await this.postJson<any>('/v1/chat', { model: MODELS.chat, messages, language, stream: false, intent, projectMemory, mode, replyLanguage: replyLanguage() }, 60_000);
       return (res.reply ?? '').trim();
     }
 
@@ -233,7 +236,7 @@ export class DeepSeekClient {
       fetch(this.buildUrl('/v1/chat'), {
         method: 'POST',
         headers: { 'x-api-key': this.apiKey, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: MODELS.chat, messages, language, stream: true, intent, projectMemory, mode }),
+        body: JSON.stringify({ model: MODELS.chat, messages, language, stream: true, intent, projectMemory, mode, replyLanguage: replyLanguage() }),
       }).then(async (res) => {
         if (!res.ok) await this.parseError(res);
         if (!res.body) throw new Error('Empty response stream');
@@ -267,6 +270,11 @@ export class DeepSeekClient {
 
 
   // ── Validate API key ───────────────────────────────────────────────────────
+  /** Client-to-code endpoints (/v1/plan/*). */
+  async planApi<T = any>(route: 'extract' | 'analyze' | 'change' | 'report' | 'proposal.docx' | 'report.docx', body: unknown): Promise<T> {
+    return await this.postJson<T>(`/v1/plan/${route}`, body, 240_000);
+  }
+
   async validate(): Promise<{ valid: boolean; plan: string; remaining: number }> {
     try {
       return await this.getJson<{ valid: boolean; plan: string; remaining: number }>('/v1/auth/validate');

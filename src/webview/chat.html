@@ -1614,6 +1614,8 @@
                 d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48" />
             </svg></button>
           <textarea class="cinput" id="inp" rows="1" placeholder="Ask DevMind to build, fix or explain… (@ files)"></textarea>
+          <button class="cbtn2" id="btn-voice" title="Speak your task (English, Hindi or Hinglish)"><svg viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0014 0"/><line x1="12" y1="17" x2="12" y2="22"/></svg></button>
           <button class="csend" id="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <line x1="22" y1="2" x2="11" y2="13" />
               <polygon points="22 2 15 22 11 13 2 9 22 2" />
@@ -1691,6 +1693,7 @@
     var msgsEl = document.getElementById('msgs'),
       inp = document.getElementById('inp'),
       sendBtn = document.getElementById('send'),
+      voiceBtn = document.getElementById('btn-voice'),
       fi = document.getElementById('file-input'),
       attstrip = document.getElementById('attstrip'),
       ulbl = document.getElementById('ulbl'),
@@ -1721,6 +1724,10 @@
 
     /* ═══ SLASH DROP ═══ */
     var CMDS = [
+      { c: '/proposal', d: 'Proposal, estimate and tasks from a client requirement', k: '' },
+      { c: '/plan', d: 'Open the project plan', k: '' },
+      { c: '/nexttask', d: 'Build the next task in the plan', k: '' },
+      { c: '/clientupdate', d: 'Write the weekly client update', k: '' },
       { c: '/explain', d: 'Explain selected code', k: 'Ctrl+Shift+E' },
       { c: '/explainfile', d: 'Explain the entire open file', k: '' },
       { c: '/fix', d: 'Fix bugs in selection', k: 'Ctrl+Shift+F' },
@@ -1728,7 +1735,6 @@
       { c: '/test', d: 'Generate unit tests', k: 'Ctrl+Shift+T' },
       { c: '/generate', d: 'Generate code from description', k: 'Ctrl+Shift+G' },
       { c: '/scaffold', d: 'Scaffold auth, CRUD, API…', k: 'Ctrl+Shift+S' },
-      { c: '/plan', d: 'Create implementation plan', k: '' },
       { c: '/optimize', d: 'Optimize for performance', k: '' },
       { c: '/secure', d: 'Audit for security issues', k: '' },
       { c: '/autoheal', d: 'Fix + verify + retry automatically', k: '' },
@@ -1840,6 +1846,7 @@
     function showWelcome() {
       msgsEl.innerHTML = ''; rawBuf = ''; curBot = null;
       var items = [
+        { c: 'g', t: 'Proposal from requirement', s: 'Client brief to estimate, quote and tasks', p: '/proposal', icon: '<path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>' },
         { c: 'b', t: 'Explain file', s: 'Understand current file structure', p: 'Explain what the current file does, key functions, and architecture', icon: '<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>' },
         { c: 'g', t: 'Write tests', s: 'Generate comprehensive test coverage', p: 'Write comprehensive unit tests for the selected code', icon: '<polyline points="20 6 9 17 4 12"/>' },
         { c: 'a', t: 'Find bugs', s: 'Review code for issues', p: 'Review this code and find all potential bugs and security issues', icon: '<path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>' },
@@ -1848,7 +1855,7 @@
       ];
       var div = document.createElement('div'); div.className = 'welcome';
       var h = '<div class="wlogo" style="background:#0f0f0f;border:1px solid var(--line2)"><svg viewBox="0 0 256 256" width="24" height="24" style="position:relative;z-index:1"><path d="M62 84 L118 128 L62 172" fill="none" stroke="#f2f2f2" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/><rect x="134" y="158" width="64" height="26" rx="13" fill="#f2f2f2"/><path d="M184 40 C187 64 193 70 216 74 C193 78 187 84 184 108 C181 84 175 78 152 74 C175 70 181 64 184 40 Z" fill="#4b8cf7"/></svg></div>'
-        + '<h2>DevMind AI</h2><p>@ files from your codebase · / for commands · or just ask</p><div class="qal">';
+        + '<h2>DevMind</h2><p>@ files from your codebase · / for commands · or just ask</p><div class="qal">';
       items.forEach(function (it) { h += '<div class="qa" data-p="' + esc(it.p) + '"><div class="qa-ic ' + it.c + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">' + it.icon + '</svg></div><div class="qa-tx"><div class="qa-t">' + esc(it.t) + '</div><div class="qa-s">' + esc(it.s) + '</div></div><span class="qa-ar">›</span></div>'; });
       h += '</div>';
       if (!HAS_API_KEY) h += '<div class="conn-card"><h4>Sign in to DevMind</h4><p>Your browser opens, you sign in with Gmail, and you come straight back here. No keys to copy.</p><button class="conn-btn" onclick="vscode.postMessage({type:\'signIn\'})">Sign in</button></div>';
@@ -1975,6 +1982,7 @@
     document.getElementById('btn-settings').addEventListener('click', function () { vscode.postMessage({ type: 'openOnboarding' }); });
     document.getElementById('btn-scaffold').addEventListener('click', function () { vscode.postMessage({ type: 'scaffold' }); });
     document.getElementById('btn-att').addEventListener('click', function () { fi && fi.click(); });
+    if (voiceBtn) voiceBtn.addEventListener('click', function () { vscode.postMessage({ type: 'openVoice' }); });
     document.getElementById('btn-files').addEventListener('click', function () { togFP(); vscode.postMessage({ type: 'getFileTree' }); });
     document.getElementById('snew').addEventListener('click', function () { vscode.postMessage({ type: 'newSession' }); });
     isel && isel.addEventListener('change', function () { vscode.postMessage({ type: 'setIntent', intent: isel.value }); });
@@ -2099,6 +2107,8 @@
     document.getElementById('btn-rules').addEventListener('click', function () { vscode.postMessage({ type: 'openRules' }); });
     window.addEventListener('message', function (e) {
       var m = e.data; if (!m || !m.type) return;
+      if (m.type === 'fillPrompt') { inp.value = (inp.value ? inp.value.trimEnd() + ' ' : '') + (m.text || ''); ar(); inp.focus(); return; }
+      if (m.type === 'runPrompt') { if (agentRunning) { addAlert('warn-b', 'The agent is still working. Wait for it to finish, then try again.'); return; } setModeUI('agent'); vscode.postMessage({ type: 'setMode', mode: 'agent' }); inp.value = m.text || ''; ar(); send(); return; }
       if (m.type === 'agentPaused') { agentPausedNow = !!m.paused; runbar.classList.toggle('paused', agentPausedNow); rbT.textContent = agentPausedNow ? 'Paused. Add instructions below or resume.' : 'DevMind is working…'; rbPause.textContent = agentPausedNow ? 'Resume' : 'Pause'; if (agentPausedNow) remThink(); else showThink(); return; }
       if (m.type === 'agentNoteQueued') { var n = document.createElement('div'); n.className = 'agent-text'; n.style.cssText = 'color:var(--txt2);font-size:11px'; n.textContent = 'The agent will follow this from its next step.'; agentSteps().appendChild(n); scroll(); return; }
       if (m.type === 'agentStart') { setRun(true); remThink(); var us = msgsEl.querySelectorAll('.mrow.u'); if (m.checkpoint && us.length) addCpBtn(us[us.length - 1], m.checkpoint); curAgent = null; agentBox(); showThink(); return; }

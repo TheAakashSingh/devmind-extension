@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+
+- **Client-to-code.** Run `/proposal` (or *DevMind: New proposal from requirement*) and pick a client's PDF, Word file, email or pasted brief. DevMind writes a scoped plan with hour ranges per task, saves it as `.devmind/plan.json` and `.devmind/tasks.md`, and opens a panel with the estimate and price.
+- Export a priced proposal as a Word file, ready to send.
+- Build the plan one task at a time with **Build next task** or `/nexttask`; the agent ticks the task off when it's done.
+- **Change requests** are re-estimated against the plan and show the hours they add or remove before you accept them.
+- **Client update** (`/clientupdate`) writes a weekly progress report from your commits, as Markdown and Word.
+- **Hindi and Hinglish.** Set `devmind.replyLanguage` to get replies in Hindi or Hinglish. Code, file names and commands stay in English.
+- **Voice input.** The mic button opens voice input; speak in English, Hindi or Hinglish and send the text to the chat box. It is never sent until you press send.
+
 ## 1.0.2
 
 - Fixed: the panel showed the Sign in card even when you were already signed in.
