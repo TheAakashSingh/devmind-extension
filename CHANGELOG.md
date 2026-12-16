@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- Fixed: the panel showed the Sign in card even when you were already signed in.
+- Messages you send while the agent is working now appear inside its step list, where you sent them.
+
 ## 1.0.1
 
 - Pause and resume the agent while it works, or stop it, from the bar above the input.
