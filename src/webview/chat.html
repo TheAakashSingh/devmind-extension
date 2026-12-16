@@ -1532,6 +1532,8 @@
     @media (prefers-reduced-motion: reduce) { .rb-dot { animation:none; } .chg-h .tw { transition:none; } }
     .bav { background:#0f0f0f !important; border:1px solid var(--line2); }
     .bav::after { display:none !important; }
+    .agent-note { margin:6px 0; padding:7px 10px; border-left:2px solid #4b8cf7; background:var(--bg3); border-radius:0 8px 8px 0; font-size:12px; color:var(--txt); }
+    .agent-note span { display:block; font-size:10px; font-weight:600; color:var(--txt3); margin-bottom:2px; }
   </style>
 </head>
 
@@ -1896,7 +1898,8 @@
     function send() {
       var text = inp.value.trim(); if (!text) return;
       if (agentRunning && MODE === 'agent') {
-        addUser(text); inp.value = ''; ar(); hideDrop();
+        var nt = document.createElement('div'); nt.className = 'agent-note'; nt.innerHTML = '<span>You</span>' + esc(text);
+        agentSteps().appendChild(nt); scroll(); inp.value = ''; ar(); hideDrop();
         vscode.postMessage({ type: 'chat', mode: 'agent', text: text, attachments: [], mentionedFiles: [] });
         return;
       }
@@ -2096,7 +2099,7 @@
     window.addEventListener('message', function (e) {
       var m = e.data; if (!m || !m.type) return;
       if (m.type === 'agentPaused') { agentPausedNow = !!m.paused; runbar.classList.toggle('paused', agentPausedNow); rbT.textContent = agentPausedNow ? 'Paused. Add instructions below or resume.' : 'DevMind is working…'; rbPause.textContent = agentPausedNow ? 'Resume' : 'Pause'; if (agentPausedNow) remThink(); else showThink(); return; }
-      if (m.type === 'agentNoteQueued') { var n = document.createElement('div'); n.className = 'agent-text'; n.style.cssText = 'color:var(--txt2);font-size:11px'; n.textContent = 'Got it. The agent will use this from its next step.'; agentSteps().appendChild(n); scroll(); return; }
+      if (m.type === 'agentNoteQueued') { var n = document.createElement('div'); n.className = 'agent-text'; n.style.cssText = 'color:var(--txt2);font-size:11px'; n.textContent = 'The agent will follow this from its next step.'; agentSteps().appendChild(n); scroll(); return; }
       if (m.type === 'agentStart') { setRun(true); remThink(); var us = msgsEl.querySelectorAll('.mrow.u'); if (m.checkpoint && us.length) addCpBtn(us[us.length - 1], m.checkpoint); curAgent = null; agentBox(); showThink(); return; }
       if (m.type === 'restoreText') { if (m.text && !inp.value) { inp.value = m.text; ar(); inp.focus(); } return; }
       if (m.type === 'agentStep') { remThink(); agentStep(m); if (m.status !== 'running') showThink(); return; }
