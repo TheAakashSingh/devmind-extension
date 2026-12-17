@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- **A smarter agent.** Agent mode now thinks before each step (DeepSeek thinking mode) and keeps its reasoning across the whole request, so complex, multi-file work holds together.
+- **Live plan.** For bigger tasks the agent writes a step-by-step plan you can watch tick off in the chat.
+- **No more loops.** Reading the same file again is answered from memory, and the agent is pushed to act instead of re-exploring.
+- **Checks its own work.** After editing, it runs your project's build or tests and fixes what fails.
+- **Shorter, clearer replies.** One line on what was done, then the files changed and what was checked.
+- **Understands short requests.** "fix it" or "now fix" act on the most likely meaning instead of stopping to ask. Old Client-to-code plans in `.devmind/` are ignored unless you mention a task.
+
 ## 1.1.0
 
 - **Client-to-code.** Run `/proposal` (or *DevMind: New proposal from requirement*) and pick a client's PDF, Word file, email or pasted brief. DevMind writes a scoped plan with hour ranges per task, saves it as `.devmind/plan.json` and `.devmind/tasks.md`, and opens a panel with the estimate and price.
