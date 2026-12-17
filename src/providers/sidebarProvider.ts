@@ -19,6 +19,7 @@ import { ChangeTracker, ORIGINAL_SCHEME } from '../agent/changeTracker';
 import { Checkpoints } from '../agent/checkpoints';
 import { InlineDiff } from '../agent/inlineDiff';
 import { MemoryStore } from '../agent/memory';
+import { Recorder, NoRecorderError } from '../voice/recorder';
 
 interface Attachment { type: 'file'; name: string; content: string; language?: string; }
 interface ChatMsg    { role: 'user' | 'assistant'; content: string; checkpoint?: string; }
@@ -51,6 +52,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   private inline: InlineDiff;
   private openedThisTurn = new Set<string>();
   private runner?: AgentRunner;
+  private recorder = new Recorder();
   private approvals = new Map<string, (ok: boolean) => void>();
   private changeTimer?: NodeJS.Timeout;
 
@@ -115,6 +117,10 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           case 'readFile':        this.sendFileContent(msg.path); break;
           case 'openOnboarding':  vscode.commands.executeCommand('devmind.openOnboarding'); break;
           case 'openVoice':       vscode.env.openExternal(vscode.Uri.parse(this.dashboardUrl.replace(/\/$/, '') + '/voice')); break;
+          case 'voiceStart':      await this.voiceStart(); break;
+          case 'voiceStop':       await this.voiceStop(); break;
+          case 'voiceCancel':     await this.recorder.cancel(); this.post({ type: 'voiceState', state: 'idle' }); break;
+          case 'dropUris':        await this.handleDrop(Array.isArray(msg.uris) ? msg.uris.map(String) : []); break;
           case 'openDashboard':   vscode.env.openExternal(vscode.Uri.parse(this.dashboardUrl)); break;
           case 'setKey':          vscode.commands.executeCommand('devmind.setKey'); break;
           case 'signIn':          vscode.commands.executeCommand('devmind.signIn'); break;
@@ -316,10 +322,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     // Resolve @ mentioned files
     const resolvedMentions: Array<{ name: string; content: string }> = [];
     if (mentionedFiles.length && indexer) {
-      for (const m of mentionedFiles.slice(0, 5)) {
+      for (const m of mentionedFiles.filter((x) => !x.path.endsWith('/')).slice(0, 8)) {
         const rf = indexer.readFile(m.path);
         if (rf) resolvedMentions.push({ name: m.path, content: rf.content });
       }
+    }
+    for (const m of mentionedFiles.filter((x) => x.path.endsWith('/')).slice(0, 4)) {
+      resolvedMentions.push({ name: m.path, content: await this.folderContext(m.path) });
     }
 
     // Attachment context
@@ -597,6 +606,97 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     }, 120);
   }
 
+  // ── Voice input, recorded on this computer ─────────────────────────
+  private async voiceStart() {
+    if (!getApiKey()) { this.post({ type: 'voiceState', state: 'error', message: 'Sign in to use voice input.' }); return; }
+    try {
+      await this.recorder.start(() => void this.voiceStop());
+      this.post({ type: 'voiceState', state: 'recording' });
+    } catch (e: any) {
+      this.post({ type: 'voiceState', state: 'error', message: e?.message || 'Couldn\'t start recording.', browser: e instanceof NoRecorderError });
+    }
+  }
+
+  private async voiceStop() {
+    if (!this.recorder.recording) return;
+    this.post({ type: 'voiceState', state: 'transcribing' });
+    try {
+      const rec = await this.recorder.stop();
+      if (!rec) { this.post({ type: 'voiceState', state: 'error', message: 'Nothing was recorded. Check your microphone and try again.' }); return; }
+      if (rec.wav.length > 9_500_000) { this.post({ type: 'voiceState', state: 'error', message: 'That recording is too long. Keep it under 3 minutes.' }); return; }
+      const lang = vscode.workspace.getConfiguration('devmind').get<string>('voiceLanguage', 'auto');
+      const r = await this.client.transcribe(rec.wav.toString('base64'), 'audio/wav', lang === 'auto' ? undefined : lang);
+      if (!r.text) { this.post({ type: 'voiceState', state: 'error', message: 'No speech was heard. Try again a little closer to the mic.' }); return; }
+      this.post({ type: 'voiceText', text: r.text });
+      this.post({ type: 'voiceState', state: 'idle' });
+    } catch (e: any) {
+      this.post({ type: 'voiceState', state: 'error', message: e?.message || 'Couldn\'t turn the recording into text.' });
+    }
+  }
+
+  // ── Drag and drop: files and folders become context ─────────────────
+  private async handleDrop(uris: string[]) {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+    const mentions: Array<{ path: string; name: string }> = [];
+    const attachments: Array<{ type: string; name: string; content: string }> = [];
+    let skipped = 0;
+    for (const raw of uris.slice(0, 40)) {
+      let uri: vscode.Uri;
+      try { uri = vscode.Uri.parse(raw.trim(), true); } catch { continue; }
+      if (uri.scheme !== 'file' && uri.scheme !== 'vscode-remote') continue;
+      let stat: vscode.FileStat;
+      try { stat = await vscode.workspace.fs.stat(uri); } catch { continue; }
+      const isDir = (stat.type & vscode.FileType.Directory) !== 0;
+      const rel = root ? path.relative(root.fsPath, uri.fsPath).replace(/\\/g, '/') : '..';
+      const inside = root && !rel.startsWith('..') && !path.isAbsolute(rel);
+      if (inside) {
+        mentions.push({ path: isDir ? (rel ? rel + '/' : './') : rel, name: path.basename(uri.fsPath) + (isDir ? '/' : '') });
+        continue;
+      }
+      // Outside the project: read text files in as attachments.
+      const files = isDir ? await this.listFolder(uri, 25) : [uri];
+      for (const f of files) {
+        if (attachments.length >= 25) { skipped++; continue; }
+        try {
+          const st = await vscode.workspace.fs.stat(f);
+          if (st.size > 300_000) { skipped++; continue; }
+          const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(f));
+          if (text.includes('\u0000')) { skipped++; continue; }
+          attachments.push({ type: 'file', name: isDir ? path.relative(path.dirname(uri.fsPath), f.fsPath).replace(/\\/g, '/') : path.basename(f.fsPath), content: text });
+        } catch { skipped++; }
+      }
+    }
+    this.post({ type: 'addContext', mentions, attachments, skipped });
+  }
+
+  private async listFolder(dir: vscode.Uri, limit: number): Promise<vscode.Uri[]> {
+    const out: vscode.Uri[] = [];
+    const skip = new Set(['node_modules', '.git', 'dist', 'out', 'build', '.next', 'coverage', '__pycache__', '.venv', 'venv', 'vendor']);
+    const walk = async (d: vscode.Uri, depth: number) => {
+      if (out.length >= limit || depth > 6) return;
+      let entries: [string, vscode.FileType][] = [];
+      try { entries = await vscode.workspace.fs.readDirectory(d); } catch { return; }
+      for (const [n, t] of entries) {
+        if (out.length >= limit) return;
+        if (skip.has(n) || n.startsWith('.')) continue;
+        const u = vscode.Uri.joinPath(d, n);
+        if (t & vscode.FileType.Directory) await walk(u, depth + 1); else out.push(u);
+      }
+    };
+    await walk(dir, 0);
+    return out;
+  }
+
+  /** A dropped or @-mentioned folder: list its files so the agent can open what it needs. */
+  private async folderContext(rel: string): Promise<string> {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+    if (!root) return '';
+    const clean = rel.replace(/\/+$/, '');
+    const files = await this.listFolder(clean && clean !== '.' ? vscode.Uri.joinPath(root, clean) : root, 300);
+    const list = files.map((f) => path.relative(root.fsPath, f.fsPath).replace(/\\/g, '/'));
+    return `\n<folder path="${clean || '.'}" files="${list.length}">\n${list.join('\n')}\n</folder>`;
+  }
+
   private async buildAgentRequest(text: string, attachments: Attachment[], mentionedFiles: Array<{ path: string }>, firstTurn: boolean) {
     const root = vscode.workspace.workspaceFolders![0];
     const parts: string[] = [text];
@@ -618,7 +718,8 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       parts.push(`\n<active_file path="${rel}" cursor_line="${sel.active.line + 1}">${selected ? `\nSelected lines ${sel.start.line + 1}-${sel.end.line + 1}:\n${selected}\n` : ''}</active_file>`);
     }
     const indexer = getIndexer();
-    for (const m of mentionedFiles.slice(0, 8)) {
+    for (const m of mentionedFiles.filter((x) => x.path.endsWith('/')).slice(0, 6)) parts.push(await this.folderContext(m.path));
+    for (const m of mentionedFiles.filter((x) => !x.path.endsWith('/')).slice(0, 12)) {
       const rf = indexer?.readFile(m.path);
       if (rf) parts.push(`\n<file path="${m.path}">\n${rf.content.slice(0, 40000)}\n</file>`);
     }

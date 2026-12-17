@@ -83,6 +83,10 @@ export class DeepSeekClient {
     return await this.postJson('/v1/agent/step', { ...body, replyLanguage: replyLanguage() }, 420_000);
   }
 
+  async transcribe(audioBase64: string, mimeType: string, language?: string): Promise<{ text: string; language: string | null; seconds: number }> {
+    return await this.postJson('/v1/voice/transcribe', { audio: audioBase64, mimeType, language }, 120_000);
+  }
+
   private async getJson<T>(route: string, timeoutMs = 60_000): Promise<T> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- **Voice input inside VS Code.** Press the mic in the chat box, speak in English, Hindi or Hinglish, and the text appears in the box, ready to edit and send. It records with your computer's own recorder (arecord on Linux, the built-in recorder on Windows, sox or ffmpeg on macOS). Set your language with `devmind.voiceLanguage`.
+- **Drag and drop.** Drop files or folders onto the chat to add them as context. Project folders are listed for the agent to open what it needs; files from outside the project are attached. In VS Code, hold Shift while dropping.
+- **New design.** The chat follows your VS Code theme (light or dark), the agent's work shows as a timeline with a live plan, and the chat box is a single card with mode, intent, files, attach and mic in one row. Fits narrow sidebars.
+- Fixed: a "Quick verify: run lint/tests" line was added to the end of some replies.
+- Fixed: the "finish signing in in your browser" status stayed after signing in, and the account page showed old numbers after signing out.
+
 ## 1.2.0
 
 - **A smarter agent.** Agent mode now thinks before each step (DeepSeek thinking mode) and keeps its reasoning across the whole request, so complex, multi-file work holds together.

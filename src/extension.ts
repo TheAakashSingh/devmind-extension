@@ -25,6 +25,9 @@ import {
 let client: DeepSeekClient;
 let usage: UsageTracker;
 let sidebar: SidebarProvider;
+let signInStatus: vscode.Disposable | undefined;
+let accountPanel: vscode.WebviewPanel | undefined;
+let renderAccount: (() => void) | undefined;
 const execAsync = promisify(exec);
 
 const DEFAULT_SERVER = 'https://api.devmind.singhjitech.com';
@@ -197,6 +200,8 @@ export function activate(context: vscode.ExtensionContext) {
     if (!key) {
       usage.setPlan('free');
       refreshBar();
+      sidebar.refresh();
+      renderAccount?.();
       return;
     }
     try {
@@ -205,6 +210,7 @@ export function activate(context: vscode.ExtensionContext) {
     } catch { }
     refreshBar();
     sidebar.refresh();
+    renderAccount?.();
   }
 
   refreshBar();
@@ -468,7 +474,7 @@ export function activate(context: vscode.ExtensionContext) {
       const base = vscode.workspace.getConfiguration('devmind').get<string>('dashboardUrl', DEFAULT_DASHBOARD).replace(/\/+$/, '');
       const url = `${base}/connect?scheme=${encodeURIComponent(vscode.env.uriScheme)}&ext=${encodeURIComponent(context.extension.id)}&state=${state}`;
       const opened = await vscode.env.openExternal(vscode.Uri.parse(url, true));
-      if (opened) vscode.window.setStatusBarMessage('$(sync~spin) DevMind: finish signing in in your browser…', 120_000);
+      if (opened) { signInStatus?.dispose(); signInStatus = vscode.window.setStatusBarMessage('$(sync~spin) DevMind: finish signing in in your browser…', 120_000); }
     }),
 
     vscode.commands.registerCommand('devmind.openOnboarding', () => {
@@ -478,12 +484,16 @@ export function activate(context: vscode.ExtensionContext) {
         vscode.ViewColumn.Active,
         { enableScripts: true, retainContextWhenHidden: true }
       );
-      const hasKey = Boolean(getApiKey());
-      const inline = vscode.workspace.getConfiguration('devmind').get<boolean>('enableInline', true);
-      const plan = usage.getPlan();
-      const remaining = usage.getRemaining();
-      const files = getIndexer()?.getFiles().length || 0;
-      panel.webview.html = buildOnboardingHtml(hasKey, plan, remaining, inline, files);
+      // Re-rendered whenever sign-in or the plan changes, so the account page never shows stale numbers.
+      accountPanel = panel;
+      renderAccount = () => {
+        if (!accountPanel) return;
+        const hasKey = Boolean(getApiKey());
+        const inline = vscode.workspace.getConfiguration('devmind').get<boolean>('enableInline', true);
+        accountPanel.webview.html = buildOnboardingHtml(hasKey, usage.getPlan(), usage.getRemaining(), inline, getIndexer()?.getFiles().length || 0);
+      };
+      renderAccount();
+      panel.onDidDispose(() => { if (accountPanel === panel) { accountPanel = undefined; renderAccount = undefined; } });
       panel.webview.onDidReceiveMessage(async (msg) => {
         switch (msg.type) {
           case 'openDashboard':
@@ -530,10 +540,11 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('devmind.signOut', async () => {
       const confirm = await vscode.window.showWarningMessage('Sign out of DevMind AI?', { modal: true }, 'Sign out');
       if (confirm !== 'Sign out') return;
+      signInStatus?.dispose(); signInStatus = undefined;
       await setApiKey('');
       usage.setPlan('free');
       await syncPlan();
-      vscode.window.showInformationMessage('Signed out of DevMind AI.');
+      vscode.window.showInformationMessage('Signed out of DevMind.');
     }),
 
     vscode.workspace.onDidChangeConfiguration(async (e) => {
@@ -567,6 +578,7 @@ export function activate(context: vscode.ExtensionContext) {
       const key = (q.get('key') || '').trim();
       if (!/^dm_[A-Za-z0-9]{16,}$/.test(key)) { vscode.window.showErrorMessage('DevMind: sign-in returned an invalid key. Please try again.'); return; }
       await context.globalState.update('devmind.signInState', undefined);
+      signInStatus?.dispose(); signInStatus = undefined;
       await setApiKey(key);
       try {
         const v = await client.validate();

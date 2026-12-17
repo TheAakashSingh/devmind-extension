@@ -13,9 +13,5 @@ export function codeQualityIssues(code: string, language: string): string[] {
 
 export function improveAssistantReply(reply: string): string {
   const r = String(reply || '').trim();
-  if (!r) return 'No response generated. Please retry with more context.';
-  const hasList = /(^- |\n- )/.test(r);
-  const hasVerify = /\b(test|verify|lint|build)\b/i.test(r);
-  if (hasList && hasVerify) return r;
-  return `${r}\n\n- Quick verify: run lint/tests after applying these changes.`;
+  return r || 'No response came back. Try again, or add more detail.';
 }
