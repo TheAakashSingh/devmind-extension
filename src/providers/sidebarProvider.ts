@@ -606,6 +606,28 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     }, 120);
   }
 
+  // ── Rating prompt ──────────────────────────────────────────────────
+  // Asked once after DevMind has finished several real tasks, never mid-task. "Not now" asks once more much later.
+  private async maybeAskForRating(final: string) {
+    if (!final || final.startsWith('_Stopped')) return;
+    const st = this.context.globalState;
+    const done = (st.get<number>('devmind.rating.tasks', 0) || 0) + 1;
+    await st.update('devmind.rating.tasks', done);
+    const stage = st.get<string>('devmind.rating.stage', 'new');
+    if (stage === 'done' || (stage === 'new' && done < 6) || (stage === 'later' && done < 40)) return;
+    await st.update('devmind.rating.stage', stage === 'new' ? 'later' : 'done');
+    const pick = await vscode.window.showInformationMessage(
+      'Is DevMind helping? A quick rating helps other developers find it.', 'Rate DevMind', 'Not now');
+    if (pick !== 'Rate DevMind') return;
+    await st.update('devmind.rating.stage', 'done');
+    // Cursor, Windsurf and other forks install from Open VSX; VS Code installs from the Marketplace.
+    const vsCode = /visual studio code/i.test(vscode.env.appName);
+    const url = vsCode
+      ? 'https://marketplace.visualstudio.com/items?itemName=singhji-tech.devmind-agent&ssr=false#review-details'
+      : 'https://open-vsx.org/extension/singhji-tech/devmind-agent/reviews';
+    void vscode.env.openExternal(vscode.Uri.parse(url));
+  }
+
   // ── Voice input, recorded on this computer ─────────────────────────
   private async voiceStart() {
     if (!getApiKey()) { this.post({ type: 'voiceState', state: 'error', message: 'Sign in to use voice input.' }); return; }
@@ -792,6 +814,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       session.messages.push({ role: 'assistant', content: final });
       this.post({ type: 'agentFinal', text: final });
       this.usage.record();
+      void this.maybeAskForRating(final);
     } catch (err: any) {
       session.agent = compactHistory(history.slice(0, snapshot));
       const msg = String(err?.message || 'Agent request failed.');

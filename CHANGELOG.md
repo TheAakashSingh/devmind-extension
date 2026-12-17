@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1
+
+- Fixed: bullet lists in replies showed large gaps between items.
+- After DevMind has finished a few tasks for you, it asks once whether you'd like to rate it.
+- Clearer Marketplace listing with an animated demo.
+
 ## 1.3.0
 
 - **Voice input inside VS Code.** Press the mic in the chat box, speak in English, Hindi or Hinglish, and the text appears in the box, ready to edit and send. It records with your computer's own recorder (arecord on Linux, the built-in recorder on Windows, sox or ffmpeg on macOS). Set your language with `devmind.voiceLanguage`.

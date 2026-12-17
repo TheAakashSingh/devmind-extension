@@ -1,12 +1,24 @@
-# DevMind — AI Coding Agent by SinghJi Tech
+# DevMind: AI Coding Agent, Chat & Autocomplete
 
-DevMind is an AI coding agent for VS Code, Cursor and Windsurf. Ask for a change in plain words: DevMind reads your project, edits every file the change needs, shows each edit as a diff you can keep or undo, and runs your build and tests to check its own work.
+[![Installs](https://img.shields.io/visual-studio-marketplace/i/singhji-tech.devmind-agent?label=installs&color=4b8cf7)](https://marketplace.visualstudio.com/items?itemName=singhji-tech.devmind-agent)
+[![Rating](https://img.shields.io/visual-studio-marketplace/r/singhji-tech.devmind-agent?color=4b8cf7)](https://marketplace.visualstudio.com/items?itemName=singhji-tech.devmind-agent&ssr=false#review-details)
+[![Open VSX](https://img.shields.io/open-vsx/dt/singhji-tech/devmind-agent?label=Open%20VSX&color=4b8cf7)](https://open-vsx.org/extension/singhji-tech/devmind-agent)
 
-Built by [SinghJi Tech](https://singhjitech.com) · Website: [devmind.singhjitech.com](https://devmind.singhjitech.com)
+DevMind is an AI coding agent for **VS Code, Cursor and Windsurf**. Ask for a change in plain words, or say it out loud. DevMind plans the work, edits every file it needs, shows each edit as a diff you keep or undo, and runs your build and tests to check itself.
 
-![DevMind agent panel in VS Code](https://devmind.singhjitech.com/shots/agent-panel.png)
+![DevMind planning, editing two files and running the tests](https://devmind.singhjitech.com/shots/agent-demo.gif)
 
-## What DevMind does
+**Why developers pick DevMind**
+
+- **An agent that finishes the job.** It thinks before each step, writes a plan you can watch, edits across files, and fixes what your tests catch.
+- **Nothing changes without you.** Every edit is a diff with Keep and Undo, and every request saves a checkpoint you can restore.
+- **Speak your task.** Voice input in English, Hindi or Hinglish, right in the chat box.
+- **Built for freelancers and agencies.** Turn a client's brief into an estimate, a priced Word proposal and a task list. `/proposal`
+- **Fair pricing in ₹ and $.** Free plan to start. Paid plans from ₹799 a month.
+
+Built by [SinghJi Tech](https://singhjitech.com) · [devmind.singhjitech.com](https://devmind.singhjitech.com)
+
+## Everything it does
 
 - **Agent mode.** Describe the change. DevMind lists folders, reads and searches files, and edits across as many files as the task needs.
 - **Diff first.** Every edited file is highlighted in the editor: added lines in green, removed lines marked. Keep, Undo or open a side-by-side Diff per file, or Keep all / Undo all at once.
@@ -15,7 +27,10 @@ Built by [SinghJi Tech](https://singhjitech.com) · Website: [devmind.singhjitec
 - **Project rules.** DevMind follows `.devmind/rules.md`, `AGENTS.md`, `.cursorrules` and `.github/copilot-instructions.md`.
 - **Memory.** Tell it a lasting preference ("we use pnpm", "tests go next to the file") and it remembers it on your machine.
 - **Client-to-code.** Turn a client's brief (PDF, Word, email) into a scoped plan with hour ranges, a priced Word proposal and a task list the agent builds one task at a time. Change requests get re-estimated; weekly client updates are written from your commits. Type `/proposal` to start.
-- **Hindi and Hinglish.** Replies in Hindi or Hinglish if you choose, and voice input in all three. Code stays in English.
+- **Voice input.** Press the mic in the chat box and speak in English, Hindi or Hinglish; the text lands in the box to edit and send.
+- **Hindi and Hinglish replies** if you choose. Code stays in English.
+- **Drag and drop.** Drop files or folders onto the chat to add them as context (hold Shift when dragging inside VS Code).
+- **Follows your theme.** Light or dark, the chat matches your editor.
 - **Ask mode.** Questions and explanations without touching files.
 - **Inline autocomplete** while you type.
 - **Stays in your workspace.** The agent can't read or write outside the folder you opened.
