@@ -667,6 +667,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       changes: (files) => this.post({ type: 'agentChanges', files }),
       remember: async (t, s) => { await this.memory.add(t, s); this.sendChatSettings(); },
       paused: (p) => this.post({ type: 'agentPaused', paused: p }),
+      todos: (list) => this.post({ type: 'agentTodos', list }),
       fileEdited: (rel) => {
         if (!rel || this.openedThisTurn.size >= 3 || this.openedThisTurn.has(rel)) return;
         this.openedThisTurn.add(rel);

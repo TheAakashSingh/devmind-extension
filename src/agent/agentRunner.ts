@@ -5,7 +5,7 @@ import { ChangeTracker, ChangeSummary } from './changeTracker';
 
 export type AgentMessage =
   | { role: 'user'; content: string }
-  | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[] }
+  | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[]; reasoning_content?: string }
   | { role: 'tool'; tool_call_id: string; content: string };
 
 export interface AgentUI {
@@ -16,9 +16,10 @@ export interface AgentUI {
   remember(text: string, scope: 'project' | 'global'): Promise<void>;
   fileEdited?(rel: string): void;
   paused?(isPaused: boolean): void;
+  todos?(list: Array<{ content: string; status: string }>): void;
 }
 
-const MAX_STEPS = 35;
+const MAX_STEPS = 50;
 const READ_ONLY = new Set(['list_dir', 'read_file', 'find_files', 'search_code']);
 
 export class AgentRunner {
@@ -69,6 +70,9 @@ export class AgentRunner {
 
     let turnId = '';
     let finalText = '';
+    // Read-only results seen in this request, so a repeated read doesn't send the agent in circles.
+    const seen = new Map<string, number>();
+    let editVersion = 0;
     for (let step = 0; step < MAX_STEPS; step++) {
       await this.waitIfPaused();
       if (this.cancelled) { finalText = finalText || '_Stopped._'; break; }
@@ -76,27 +80,51 @@ export class AgentRunner {
         const extra = this.notes.splice(0).join('\n\n');
         history.push({ role: 'user', content: `Update from the user while you were working (follow it from here on):\n${extra}` });
       }
-      const res = await this.client.agentStep({
-        messages: history, turnId: turnId || undefined, intent: opts.intent, projectMemory: opts.projectMemory,
-        rules: opts.rules || undefined, memories: opts.memories || undefined,
-      });
+      const t0 = Date.now();
+      const thinkId = `think_${step}`;
+      this.ui.step(thinkId, 'Thinking', 'running');
+      let res;
+      try {
+        res = await this.client.agentStep({
+          messages: history, turnId: turnId || undefined, intent: opts.intent, projectMemory: opts.projectMemory,
+          rules: opts.rules || undefined, memories: opts.memories || undefined, clientTools: ['todo_write'],
+        });
+      } catch (e) { this.ui.step(thinkId, 'Thinking', 'error'); throw e; }
       turnId = res.turnId;
       const msg = res.message;
+      const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
+      this.ui.step(thinkId, msg.reasoning_content ? `Thought for ${secs}s` : `Planned next step`, 'ok', msg.reasoning_content ? firstLine(msg.reasoning_content) : undefined);
       const calls = (msg.tool_calls || []) as ToolCall[];
-      history.push(calls.length ? { role: 'assistant', content: msg.content ?? null, tool_calls: calls } : { role: 'assistant', content: msg.content ?? '' });
+      const am: AgentMessage = calls.length ? { role: 'assistant', content: msg.content ?? null, tool_calls: calls } : { role: 'assistant', content: msg.content ?? '' };
+      if (typeof msg.reasoning_content === 'string') (am as any).reasoning_content = msg.reasoning_content;
+      history.push(am);
 
       if (msg.content && calls.length) this.ui.text(msg.content);
       if (!calls.length) { finalText = msg.content || 'Done.'; break; }
 
       // Read-only tools run in parallel; edits and commands run in order.
       const results = new Map<string, string>();
-      const parallel = calls.filter((c) => READ_ONLY.has(c.function.name));
-      const serial = calls.filter((c) => !READ_ONLY.has(c.function.name));
+      for (const c of calls.filter((c) => c.function.name === 'todo_write')) {
+        let list: any[] = [];
+        try { list = JSON.parse(c.function.arguments || '{}').todos || []; } catch { /* ignore */ }
+        this.ui.todos?.(list.slice(0, 30).map((t) => ({ content: String(t.content || '').slice(0, 200), status: String(t.status || 'pending') })));
+        results.set(c.id, 'Plan updated.');
+      }
+      const parallel: ToolCall[] = [];
+      for (const c of calls.filter((c) => READ_ONLY.has(c.function.name))) {
+        const key = `${c.function.name} ${c.function.arguments} @${editVersion}`;
+        if (seen.has(key)) {
+          results.set(c.id, `(Same call as step ${seen.get(key)} of this request, and nothing has changed since. That result is above; use it. Don't call it again — make your change or finish.)`);
+          this.ui.step(c.id, describeSafe(c), 'ok', 'already read');
+        } else { seen.set(key, step + 1); parallel.push(c); }
+      }
+      const serial = calls.filter((c) => !READ_ONLY.has(c.function.name) && c.function.name !== 'todo_write');
       await Promise.all(parallel.map((c) => this.exec(tools, c, results)));
       for (const c of serial) {
         await this.waitIfPaused();
         if (this.cancelled) { results.set(c.id, 'Cancelled by the user.'); continue; }
         await this.exec(tools, c, results);
+        if (['edit_file', 'write_file', 'delete_file'].includes(c.function.name)) editVersion++;
       }
       for (const c of calls) history.push({ role: 'tool', tool_call_id: c.id, content: results.get(c.id) ?? 'No result.' });
 
@@ -120,6 +148,15 @@ export class AgentRunner {
   }
 }
 
+function firstLine(t: string): string {
+  const l = t.replace(/\s+/g, ' ').trim();
+  return l.length > 90 ? l.slice(0, 88) + '…' : l;
+}
+
+function describeSafe(c: ToolCall): string {
+  try { return describe(c.function.name, JSON.parse(c.function.arguments || '{}')); } catch { return c.function.name; }
+}
+
 function describe(name: string, a: any): string {
   switch (name) {
     case 'list_dir': return `List ${a.path || '.'}`;
@@ -141,7 +178,9 @@ export function compactHistory(history: AgentMessage[], keep = 400): AgentMessag
   const slice = history.length > keep ? history.slice(-keep) : history.slice();
   while (slice.length && slice[0].role !== 'user') slice.shift();
   const lastUser = slice.map((m) => m.role).lastIndexOf('user');
-  return slice.map((m, i) => (m.role === 'tool' && i < lastUser && m.content.length > 1500
-    ? { ...m, content: m.content.slice(0, 1200) + '\n... (trimmed)' }
-    : m));
+  return slice.map((m, i) => {
+    if (m.role === 'tool' && i < lastUser && m.content.length > 1500) return { ...m, content: m.content.slice(0, 1200) + '\n... (trimmed)' };
+    if (m.role === 'assistant' && i < lastUser && m.reasoning_content && m.reasoning_content.length > 2000) return { ...m, reasoning_content: m.reasoning_content.slice(0, 1800) + ' …' };
+    return m;
+  });
 }

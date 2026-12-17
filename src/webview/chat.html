@@ -1470,6 +1470,13 @@
     .mode-seg button { background:none; border:0; color:var(--txt2); font:inherit; font-size:10.5px; font-weight:600; padding:3px 9px; border-radius:5px; cursor:pointer; }
     .mode-seg button.on { background:var(--bg1); color:var(--txt); box-shadow:0 1px 2px rgba(0,0,0,.3); }
     .agent-steps { display:flex; flex-direction:column; gap:3px; margin:4px 0 6px; }
+    .aplan { border:1px solid var(--line); background:var(--bg2); border-radius:8px; padding:8px 10px; margin:2px 0 4px; }
+    .aplan .ph { font-size:11px; color:var(--txt2); margin-bottom:5px; display:flex; justify-content:space-between; }
+    .aplan .pi { display:flex; gap:8px; align-items:flex-start; font-size:12px; line-height:1.45; padding:2px 0; color:var(--txt); }
+    .aplan .pi i { flex:0 0 12px; height:12px; margin-top:3px; border-radius:50%; border:1.5px solid var(--txt3, #6b7186); font-style:normal; }
+    .aplan .pi.in_progress i { border-color:#4b8cf7; background:radial-gradient(#4b8cf7 40%, transparent 45%); }
+    .aplan .pi.completed { color:var(--txt2); text-decoration:line-through; }
+    .aplan .pi.completed i { border-color:#3ddc84; background:#3ddc84; }
     .astep { display:flex; align-items:center; gap:7px; font-size:11.5px; color:var(--txt2); padding:4px 8px; border-radius:6px; background:var(--bg2); border:1px solid var(--line); min-width:0; }
     .astep .ai { width:13px; height:13px; flex:0 0 13px; display:grid; place-items:center; }
     .astep .at { color:var(--txt); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:var(--mono, monospace); font-size:11px; }
@@ -2058,6 +2065,13 @@
       el.innerHTML = '<span class="ai">' + (m.status === 'running' ? '<span class="spin"></span>' : m.status === 'ok' ? ICON_OK : ICON_ERR) + '</span><span class="at">' + esc(m.title || '') + '</span>' + (m.detail ? '<span class="ad">' + esc(m.detail) + '</span>' : '');
       scroll();
     }
+    function agentTodos(list) {
+      var box = agentBox(), el = box.querySelector('.aplan');
+      if (!el) { el = document.createElement('div'); el.className = 'aplan'; agentSteps().appendChild(el); }
+      var done = list.filter(function (t) { return t.status === 'completed'; }).length;
+      el.innerHTML = '<div class="ph"><span>Plan</span><span>' + done + ' of ' + list.length + ' done</span></div>' + list.map(function (t) { return '<div class="pi ' + esc(t.status) + '"><i></i><span>' + esc(t.content) + '</span></div>'; }).join('');
+      scroll();
+    }
     function agentText(t) { var d = document.createElement('div'); d.className = 'agent-text'; d.innerHTML = md(t); agentSteps().appendChild(d); scroll(); }
     function agentApproval(m) {
       var d = document.createElement('div'); d.className = 'appr';
@@ -2113,6 +2127,7 @@
       if (m.type === 'agentNoteQueued') { var n = document.createElement('div'); n.className = 'agent-text'; n.style.cssText = 'color:var(--txt2);font-size:11px'; n.textContent = 'The agent will follow this from its next step.'; agentSteps().appendChild(n); scroll(); return; }
       if (m.type === 'agentStart') { setRun(true); remThink(); var us = msgsEl.querySelectorAll('.mrow.u'); if (m.checkpoint && us.length) addCpBtn(us[us.length - 1], m.checkpoint); curAgent = null; agentBox(); showThink(); return; }
       if (m.type === 'restoreText') { if (m.text && !inp.value) { inp.value = m.text; ar(); inp.focus(); } return; }
+      if (m.type === 'agentTodos') { agentTodos(m.list || []); return; }
       if (m.type === 'agentStep') { remThink(); agentStep(m); if (m.status !== 'running') showThink(); return; }
       if (m.type === 'agentText') { remThink(); agentText(m.text || ''); showThink(); return; }
       if (m.type === 'agentApproval') { remThink(); agentApproval(m); return; }
