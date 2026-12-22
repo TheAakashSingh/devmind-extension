@@ -2225,7 +2225,7 @@
       h += '<div class="st-row"><span class="lb">MCP tools</span>' + seg('permissions.mcp', d.mcpMode, [['ask', 'Ask per tool'], ['always', 'Always allow']]) + '</div>';
       var allowed = (d.allowedCommands || []).map(function (c) { return ['commands', c]; }).concat((d.allowedTools || []).map(function (t) { return ['tools', t]; }));
       h += '<div class="st-row"><span class="lb">Always allowed</span>' + (allowed.length ? '<div class="chips">' + allowed.map(function (a) { return '<span>' + esc(a[1]) + '<button data-rm="' + esc(a[0]) + '" data-v="' + esc(a[1]) + '" title="Remove">×</button></span>'; }).join('') + '</div>' : '<span class="ds">Nothing yet. Choose “Always allow” on a request to add it here.</span>') + '</div></div>';
-      h += '<div class="st-sec"><h3>Browser testing</h3><div class="st-row">' + tog('browser.enabled', d.browserEnabled, 'Let the agent test web apps', 'It opens your app in Chrome, Edge or Chromium, clicks through it, reads console errors and looks at screenshots.') + '</div><div class="st-row">' + tog('browser.showWindow', d.browserShow, 'Show the browser window', 'Off runs it in the background.') + '</div></div>';
+      h += '<div class="st-sec"><h3>Browser testing</h3><div class="st-row">' + tog('browser.enabled', d.browserEnabled, 'Let the agent test web apps', 'It opens your app in Chrome, Edge or Chromium, clicks through it, reads console errors and looks at screenshots.') + '</div><div class="st-row"><span class="lb">Where to show it</span>' + seg('browser.view', d.browserView, [['tab', 'Tab in the editor'], ['window', 'Separate window'], ['background', 'Hidden']]) + '<span class="ds">' + ({ tab: 'A live DevMind Browser tab beside your code. You can click and type in it too.', window: 'A normal browser window next to VS Code.', background: 'Runs hidden; screenshots appear in the chat.' })[d.browserView] + '</span></div><div class="st-row"><button class="st-link" data-act="openBrowser">Open the DevMind Browser</button></div></div>';
       h += '<div class="st-sec"><h3>MCP servers</h3>';
       if ((d.mcp || []).length) d.mcp.forEach(function (m) { h += '<div class="mcp-row"><i class="' + esc(m.state) + '"></i><b>' + esc(m.name) + '</b><em>' + (m.state === 'ready' ? m.tools + ' tools' : esc(m.state)) + '</em><span></span><em>' + esc(m.source) + '</em><span></span>' + (m.error ? '<div class="er">' + esc(m.error) + '</div>' : '') + '</div>'; });
       else h += '<div class="ds" style="padding-bottom:8px">Connect databases, GitHub, Jira, Figma and more. Same format as Cursor and Claude.</div>';
@@ -2243,6 +2243,7 @@
       if (b.dataset.up) { vscode.postMessage({ type: 'upgrade', plan: b.dataset.up }); return; }
       if (b.dataset.rm) { vscode.postMessage({ type: 'removeAllowed', list: b.dataset.rm, value: b.dataset.v }); return; }
       if (b.dataset.act === 'account') vscode.postMessage({ type: 'openOnboarding' });
+      if (b.dataset.act === 'openBrowser') vscode.postMessage({ type: 'openBrowser' });
       if (b.dataset.act === 'mcpEdit') vscode.postMessage({ type: 'openMcpConfig' });
       if (b.dataset.act === 'mcpReload') { b.textContent = 'Connecting…'; vscode.postMessage({ type: 'mcpReload' }); }
     });

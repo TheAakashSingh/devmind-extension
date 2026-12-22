@@ -244,6 +244,57 @@ export class BrowserSession {
     return v;
   }
 
+  // ── Live view for the DevMind Browser tab ──────────────────────────
+  private frameHandler: ((jpegB64: string, w: number, h: number) => void) | null = null;
+  private screencasting = false;
+
+  /** Streams the page as JPEG frames (only while a viewer is attached). */
+  async startScreencast(onFrame: (jpegB64: string, w: number, h: number) => void) {
+    this.frameHandler = onFrame;
+    if (!this.ws || this.screencasting) return;
+    this.screencasting = true;
+    this.listeners.push((method, p) => {
+      if (method !== 'Page.screencastFrame') return;
+      this.send('Page.screencastFrameAck', { sessionId: p.sessionId }).catch(() => undefined);
+      this.frameHandler?.(p.data, p.metadata?.deviceWidth || 1280, p.metadata?.deviceHeight || 800);
+    });
+    await this.send('Page.startScreencast', { format: 'jpeg', quality: 70, maxWidth: 1600, maxHeight: 1000, everyNthFrame: 1 });
+  }
+
+  async stopScreencast() {
+    this.frameHandler = null;
+    if (this.ws && this.screencasting) { this.screencasting = false; await this.send('Page.stopScreencast').catch(() => undefined); }
+  }
+
+  /** Mouse and keyboard from the person watching, in page pixels. */
+  async input(ev: { kind: 'mouse'; type: 'mousePressed' | 'mouseReleased' | 'mouseMoved'; x: number; y: number; button?: string; clickCount?: number }
+    | { kind: 'wheel'; x: number; y: number; dx: number; dy: number }
+    | { kind: 'key'; type: 'keyDown' | 'keyUp'; key: string; code: string; text?: string; keyCode?: number; modifiers?: number }
+    | { kind: 'text'; text: string }) {
+    if (!this.ws) return;
+    if (ev.kind === 'mouse') await this.send('Input.dispatchMouseEvent', { type: ev.type, x: ev.x, y: ev.y, button: ev.button || (ev.type === 'mouseMoved' ? 'none' : 'left'), clickCount: ev.clickCount || (ev.type === 'mouseMoved' ? 0 : 1) });
+    else if (ev.kind === 'wheel') await this.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: ev.x, y: ev.y, deltaX: ev.dx, deltaY: ev.dy });
+    else if (ev.kind === 'text') await this.send('Input.insertText', { text: ev.text });
+    else await this.send('Input.dispatchKeyEvent', { type: ev.type, key: ev.key, code: ev.code, text: ev.text, windowsVirtualKeyCode: ev.keyCode, nativeVirtualKeyCode: ev.keyCode, modifiers: ev.modifiers || 0 });
+  }
+
+  /** Makes the page the same size as the tab showing it. */
+  async setViewport(width: number, height: number) {
+    if (!this.ws) return;
+    const w = Math.max(360, Math.min(2560, Math.round(width))), h = Math.max(300, Math.min(1600, Math.round(height)));
+    await this.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+  }
+
+  async back() { if (this.ws) await this.send('Runtime.evaluate', { expression: 'history.back()' }); }
+  async reload() { if (this.ws) await this.send('Page.reload', {}); }
+  async currentUrl(): Promise<string> {
+    if (!this.ws) return '';
+    const r = await this.send('Runtime.evaluate', { expression: 'location.href', returnByValue: true }).catch(() => null);
+    return r?.result?.value || '';
+  }
+  /** Console problems seen since the last agent report, without clearing them. */
+  problemCount() { return this.consoleLines.length + this.failed.length; }
+
   close() {
     try { this.ws?.close(); } catch { /* ignore */ }
     try { this.proc?.kill(); } catch { /* ignore */ }

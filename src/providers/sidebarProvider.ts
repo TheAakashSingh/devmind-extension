@@ -21,7 +21,7 @@ import { InlineDiff } from '../agent/inlineDiff';
 import { MemoryStore } from '../agent/memory';
 import { Recorder, NoRecorderError } from '../voice/recorder';
 import { McpHub } from '../agent/mcp';
-import { ExtraTools, ApprovalRequest } from '../agent/extraTools';
+import { ExtraTools, ApprovalRequest, browserView } from '../agent/extraTools';
 import { setExtraLabel } from '../agent/agentRunner';
 import { commandAllowed, commandKey, rememberAllow, commandMode, browserMode, mcpMode, allowedCommands, allowedTools } from '../agent/permissions';
 
@@ -125,6 +125,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           case 'mcpReload':       await this.mcp.reload(); await this.sendSettings(); break;
           case 'openMcpConfig':   await this.openMcpConfig(); break;
           case 'upgrade':         this.openUpgrade(String(msg.plan || 'pro')); break;
+          case 'openBrowser':     await this.openBrowser(); break;
           case 'agentDiff':       await this.tracker.showDiff(String(msg.path || '')); break;
           case 'agentKeep':       this.tracker.keep(msg.path ? String(msg.path) : undefined); break;
           case 'agentUndo':       await this.tracker.undo(msg.path ? String(msg.path) : undefined); break;
@@ -640,6 +641,11 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   }
 
   // ── Settings view in the chat ───────────────────────────────────────
+  /** DevMind: Open Browser */
+  async openBrowser(url?: string) {
+    try { await this.extra.openPanel(url); } catch (e: any) { vscode.window.showErrorMessage(String(e?.message || e)); }
+  }
+
   private async sendSettings() {
     const c = vscode.workspace.getConfiguration('devmind');
     this.post({
@@ -648,7 +654,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         plan: this.usage.getPlan(), remaining: this.usage.getRemaining(), signedIn: Boolean(getApiKey()),
         commands: commandMode(), browser: browserMode(), mcpMode: mcpMode(),
         allowedCommands: allowedCommands(), allowedTools: allowedTools(),
-        browserEnabled: c.get<boolean>('browser.enabled', true), browserShow: c.get<boolean>('browser.showWindow', false),
+        browserEnabled: c.get<boolean>('browser.enabled', true), browserView: browserView(),
         voiceLanguage: c.get<string>('voiceLanguage', 'auto'), replyLanguage: c.get<string>('replyLanguage', 'english'),
         inline: c.get<boolean>('enableInline', true),
         mcp: this.mcp.status(),
@@ -662,7 +668,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       'permissions.browser': (v) => ['ask', 'always'].includes(v),
       'permissions.mcp': (v) => ['ask', 'always'].includes(v),
       'browser.enabled': (v) => typeof v === 'boolean',
-      'browser.showWindow': (v) => typeof v === 'boolean',
+      'browser.view': (v) => ['tab', 'window', 'background'].includes(v),
       'voiceLanguage': (v) => ['auto', 'en', 'hi'].includes(v),
       'replyLanguage': (v) => ['english', 'hindi', 'hinglish'].includes(v),
       'enableInline': (v) => typeof v === 'boolean',

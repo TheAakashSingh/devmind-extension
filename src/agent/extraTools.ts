@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { BrowserSession, describeReport } from './browser';
+import { BrowserPanel } from './browserPanel';
 import { McpHub } from './mcp';
 import { ToolResult } from './tools';
 import { toolAllowed } from './permissions';
@@ -18,10 +19,42 @@ const BROWSER_TOOLS = [
   { name: 'browser_close', description: 'Close the browser when you are done testing.', parameters: { type: 'object', properties: {} } },
 ];
 
+export type BrowserView = 'tab' | 'window' | 'background';
+
+export function browserView(): BrowserView {
+  const c = vscode.workspace.getConfiguration('devmind');
+  const v = c.get<string>('browser.view', '');
+  if (v === 'tab' || v === 'window' || v === 'background') return v;
+  return c.get<boolean>('browser.showWindow', false) ? 'window' : 'tab';
+}
+
 export class ExtraTools {
   private browser: BrowserSession | null = null;
+  private browserMode: BrowserView | null = null;
+  readonly panel: BrowserPanel;
 
-  constructor(private readonly mcp: McpHub, private readonly approve: Approver) {}
+  constructor(private readonly mcp: McpHub, private readonly approve: Approver) {
+    this.panel = new BrowserPanel(() => this.session(), () => undefined);
+  }
+
+  /** The shared browser, recreated if the view setting changed. */
+  session(): BrowserSession {
+    const view = browserView();
+    if (this.browser && this.browserMode !== view) { this.browser.close(); this.browser = null; }
+    if (!this.browser) {
+      const cfg = vscode.workspace.getConfiguration('devmind');
+      this.browser = new BrowserSession({ headless: view !== 'window', browserPath: cfg.get<string>('browser.path', '') || undefined });
+      this.browserMode = view;
+    }
+    return this.browser;
+  }
+
+  /** "DevMind: Open Browser": the tab, ready for a URL. */
+  async openPanel(url?: string) {
+    const s = this.session();
+    if (url) await s.goto(url);
+    await this.panel.show(s, false);
+  }
 
   private browserOn() { return vscode.workspace.getConfiguration('devmind').get<boolean>('browser.enabled', true); }
 
@@ -64,7 +97,6 @@ export class ExtraTools {
 
   private async runBrowser(name: string, a: any, title: string): Promise<ToolResult> {
     if (!this.browserOn()) return { ok: false, title, output: 'The browser tool is turned off in DevMind settings.' };
-    const cfg = vscode.workspace.getConfiguration('devmind');
     try {
       if (name === 'browser_close') { this.browser?.close(); this.browser = null; return { ok: true, title, output: 'Browser closed.' }; }
       if (name === 'browser_open') {
@@ -75,16 +107,23 @@ export class ExtraTools {
           const ok = await this.approve({ kind: 'browser', key: url.host, title: `Open ${url.host} in a browser?`, detail: url.href });
           if (!ok) return { ok: false, title, detail: 'skipped', output: 'The user declined opening this page.' };
         }
-        if (!this.browser) this.browser = new BrowserSession({ headless: !cfg.get<boolean>('browser.showWindow', false), browserPath: cfg.get<string>('browser.path', '') || undefined });
-        const r = await this.browser.goto(url.href);
+        const sess = this.session();
+        this.panel.activity(`DevMind is opening ${url.host}`);
+        if (browserView() === 'tab' && !this.panel.visible) await this.panel.show(sess, true);
+        const r = await sess.goto(url.href);
+        if (browserView() === 'tab') await this.panel.show(sess, true);
+        this.panel.activity(null);
         return this.result(title, r);
       }
       if (!this.browser?.open) return { ok: false, title, output: 'No page is open. Use browser_open first.' };
+      this.panel.activity(name === 'browser_click' ? `DevMind is clicking ${String(a.target ?? '').slice(0, 40)}` : name === 'browser_type' ? 'DevMind is typing' : null);
       const r = name === 'browser_click' ? await this.browser.click(String(a.target ?? ''))
         : name === 'browser_type' ? await this.browser.type(String(a.target ?? ''), String(a.text ?? ''), Boolean(a.submit))
         : await this.browser.look();
+      this.panel.activity(null);
       return this.result(title, r);
     } catch (e: any) {
+      this.panel.activity(null);
       return { ok: false, title, output: `Error: ${e?.message || e}` };
     }
   }
@@ -94,5 +133,5 @@ export class ExtraTools {
     return { ok: true, title, detail: problems ? `${problems} problem${problems > 1 ? 's' : ''} found` : 'no errors', output: describeReport(r), images: r.screenshot ? [r.screenshot] : [] };
   }
 
-  dispose() { this.browser?.close(); this.browser = null; }
+  dispose() { this.panel.dispose(); this.browser?.close(); this.browser = null; }
 }

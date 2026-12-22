@@ -212,6 +212,10 @@ export function activate(context: vscode.ExtensionContext) {
     sidebar.refresh();
     renderAccount?.();
   }  context.subscriptions.push(vscode.commands.registerCommand('devmind.syncPlan', () => syncPlan()));
+  context.subscriptions.push(vscode.commands.registerCommand('devmind.openBrowser', async () => {
+    const url = await vscode.window.showInputBox({ prompt: 'Open a page in the DevMind Browser', value: 'http://localhost:5173', placeHolder: 'http://localhost:3000' });
+    if (url !== undefined) await sidebar.openBrowser(url.trim() || undefined);
+  }));
 
 
   refreshBar();

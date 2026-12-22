@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1
+
+- **DevMind Browser tab.** When the agent tests your web app, it now opens in a live tab beside your code, like Cursor's browser tab: address bar, back, reload, open in your own browser, and a count of console errors. You can click, scroll and type in it yourself while the agent works, and a badge shows what the agent is doing. The page sizes itself to the tab.
+- Choose where the browser appears in Settings: a tab in the editor (default), a separate window, or hidden with screenshots in the chat.
+- New command: **DevMind: Open Browser**.
+
 ## 1.4.0
 
 - **Tests your web app in a real browser.** The agent opens your app in Chrome, Edge, Chromium or Brave, clicks and types through it, reads console errors and failed requests, and looks at screenshots, then fixes what it finds. Screenshots show in the chat. Runs in the background unless you turn on Show the browser window.

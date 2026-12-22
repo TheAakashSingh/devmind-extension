@@ -2,7 +2,7 @@
   "name": "devmind-agent",
   "displayName": "DevMind: AI Coding Agent, Chat & Autocomplete",
   "description": "AI coding agent and chat for VS Code, Cursor and Windsurf. Plans, edits across files with diffs and checkpoints, runs your tests, autocompletes, and takes voice input in English, Hindi or Hinglish. Powered by DeepSeek. By SinghJi Tech.",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "publisher": "singhji-tech",
   "license": "MIT",
   "engines": {
@@ -248,6 +248,11 @@
         "command": "devmind.proposal.export",
         "title": "Export Proposal (Word)",
         "category": "DevMind"
+      },
+      {
+        "command": "devmind.openBrowser",
+        "title": "DevMind: Open Browser",
+        "icon": "$(globe)"
       }
     ],
     "keybindings": [
@@ -502,7 +507,8 @@
         "devmind.browser.showWindow": {
           "type": "boolean",
           "default": false,
-          "description": "Show the browser window while the agent tests (otherwise it runs in the background)."
+          "description": "Show the browser window while the agent tests (otherwise it runs in the background).",
+          "markdownDeprecationMessage": "Use `#devmind.browser.view#` instead."
         },
         "devmind.browser.path": {
           "type": "string",
@@ -513,6 +519,21 @@
           "type": "object",
           "default": {},
           "markdownDescription": "MCP servers the agent can use, in the same format as Cursor and Claude: `{ \"name\": { \"command\": \"npx\", \"args\": [...], \"env\": {...} } }` or `{ \"name\": { \"url\": \"https://…\", \"headers\": {...} } }`. Project servers can also go in `.devmind/mcp.json`, `.cursor/mcp.json` or `.vscode/mcp.json`."
+        },
+        "devmind.browser.view": {
+          "type": "string",
+          "enum": [
+            "tab",
+            "window",
+            "background"
+          ],
+          "enumDescriptions": [
+            "A DevMind Browser tab inside the editor, live, that you can also click and type in",
+            "A separate browser window next to VS Code",
+            "Hidden; you see screenshots in the chat"
+          ],
+          "default": "tab",
+          "description": "Where the browser the agent tests with is shown."
         }
       }
     }
