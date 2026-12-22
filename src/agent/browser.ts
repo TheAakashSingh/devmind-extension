@@ -82,7 +82,32 @@ export class BrowserSession {
   private inflight = new Set<string>();
   private profileDir = '';
 
+  private stderr = '';
+
   constructor(private readonly opts: { headless: boolean; browserPath?: string }) {}
+
+  /** Starts the browser and waits for its control port (up to 20 s). Returns the websocket URL, or '' if it didn't start. */
+  private async launch(exe: string, args: string[]): Promise<string> {
+    this.stderr = '';
+    const portFile = path.join(this.profileDir, 'DevToolsActivePort');
+    try { fs.rmSync(portFile, { force: true }); } catch { /* ignore */ }
+    const proc = spawn(exe, args, { stdio: ['ignore', 'ignore', 'pipe'], detached: false });
+    this.proc = proc;
+    let exited = false;
+    proc.stderr?.on('data', (d) => { this.stderr = (this.stderr + String(d)).slice(-4000); });
+    proc.on('exit', () => { exited = true; });
+    for (let i = 0; i < 200; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      if (fs.existsSync(portFile)) {
+        const [port, p] = fs.readFileSync(portFile, 'utf8').split('\n');
+        if (port && p) return `ws://127.0.0.1:${port.trim()}${p.trim()}`;
+      }
+      if (exited) break;
+    }
+    try { proc.kill(); } catch { /* ignore */ }
+    if (this.proc === proc) this.proc = null;
+    return '';
+  }
 
   get open() { return !!this.ws; }
 
@@ -96,20 +121,20 @@ export class BrowserSession {
     ];
     if (this.opts.headless) args.unshift('--headless=new', '--hide-scrollbars', '--mute-audio');
     if (process.platform === 'linux' && process.getuid?.() === 0) args.unshift('--no-sandbox');
-    this.proc = spawn(exe, args, { stdio: 'ignore', detached: false });
-    this.proc.on('exit', () => this.cleanup());
-
-    const portFile = path.join(this.profileDir, 'DevToolsActivePort');
-    let wsUrl = '';
-    for (let i = 0; i < 100 && !wsUrl; i++) {
-      await new Promise((r) => setTimeout(r, 100));
-      if (fs.existsSync(portFile)) {
-        const [port, p] = fs.readFileSync(portFile, 'utf8').split('\n');
-        if (port && p) wsUrl = `ws://127.0.0.1:${port.trim()}${p.trim()}`;
-      }
+    let wsUrl = await this.launch(exe, args);
+    // Some Linux setups (for example Ubuntu 24 with restricted user namespaces) block Chrome's sandbox.
+    // For testing the user's own app, retry without it rather than failing.
+    if (!wsUrl && process.platform === 'linux' && /sandbox|namespace|zygote/i.test(this.stderr) && !args.includes('--no-sandbox')) {
+      wsUrl = await this.launch(exe, ['--no-sandbox', ...args]);
     }
-    if (!wsUrl) { this.close(); throw new Error('The browser started but did not open its control port.'); }
+    if (!wsUrl) {
+      const why = this.stderr.trim().split('\n').filter((l) => /error|fatal|cannot|failed|denied/i.test(l)).pop() || this.stderr.trim().split('\n').pop() || '';
+      this.close();
+      throw new Error(`The browser (${path.basename(exe)}) didn't start.${why ? ' It said: ' + why.slice(0, 200) : ''} Set devmind.browser.path to another Chrome, Edge or Chromium if this keeps happening.`);
+    }
 
+    const running = this.proc;
+    running?.on('exit', () => { if (this.proc === running) this.cleanup(); });
     this.ws = new WebSocket(wsUrl, { perMessageDeflate: false, maxPayload: 64 * 1024 * 1024 });
     await new Promise<void>((resolve, reject) => { this.ws!.once('open', () => resolve()); this.ws!.once('error', reject); });
     this.ws.on('message', (data) => this.onMessage(String(data)));

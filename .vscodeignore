@@ -20,3 +20,5 @@ tsconfig.tsbuildinfo
 # NOTE: dist/ is NOT excluded — it contains compiled JS + dist/webview/chat.html
 # NOTE: assets/ is NOT excluded — it contains logo.png
 # NOTE: README.md is NOT excluded — shown in marketplace
+test/**
+.github/**
