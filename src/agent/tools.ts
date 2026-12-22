@@ -8,10 +8,11 @@ const MAX_READ_LINES = 800;
 const MAX_OUTPUT = 24_000;
 
 export interface ToolCall { id: string; type: 'function'; function: { name: string; arguments: string }; }
-export interface ToolResult { ok: boolean; output: string; title: string; detail?: string; }
+export interface ToolResult { ok: boolean; output: string; title: string; detail?: string; images?: string[]; }
 
 export interface ToolHost {
   approveCommand(command: string, cwd: string): Promise<boolean>;
+  extra?: { has(name: string): boolean; run(name: string, args: any): Promise<ToolResult> };
   remember(text: string, scope: 'project' | 'global'): Promise<void>;
   isCancelled(): boolean;
 }
@@ -40,7 +41,9 @@ export class AgentTools {
           return { ok: true, title: `Remember: ${text.slice(0, 60)}`, output: 'Saved to memory.' };
         }
         case 'run_command': return await this.runCommand(String(args.command ?? ''), args.cwd ? String(args.cwd) : '.');
-        default: return { ok: false, title: call.function.name, output: `Error: unknown tool ${call.function.name}` };
+        default:
+          if (this.host.extra?.has(call.function.name)) return await this.host.extra.run(call.function.name, args);
+          return { ok: false, title: call.function.name, output: `Error: unknown tool ${call.function.name}` };
       }
     } catch (e: any) {
       return { ok: false, title: call.function.name, output: `Error: ${e?.message || e}` };

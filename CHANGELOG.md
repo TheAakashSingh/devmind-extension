@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0
+
+- **Tests your web app in a real browser.** The agent opens your app in Chrome, Edge, Chromium or Brave, clicks and types through it, reads console errors and failed requests, and looks at screenshots, then fixes what it finds. Screenshots show in the chat. Runs in the background unless you turn on Show the browser window.
+- **Paste screenshots.** Paste or drop a screenshot (or attach an image) and DevMind reads it: a bug, an error dialog, a design to build.
+- **MCP tools.** Connect databases, GitHub, Jira, Figma and any other MCP server, local or remote, in the same format as Cursor and Claude. Add servers in settings or `.devmind/mcp.json`; `.cursor/mcp.json` and `.vscode/mcp.json` work too. Project-defined servers only start after you allow them.
+- **Settings and permissions in the chat** (⋯ → Settings and permissions): choose whether terminal commands ask every time, run tests and builds on their own, or always run; the same for opening sites and using MCP tools. **Always allow** on any request adds it to a list you can edit.
+- **Upgrade from the editor.** Plan buttons in Settings open checkout for that plan; your editor picks up the new plan when you come back.
+
 ## 1.3.1
 
 - Fixed: bullet lists in replies showed large gaps between items.

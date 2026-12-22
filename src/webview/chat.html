@@ -1685,6 +1685,53 @@
       .msgs { padding: 12px 8px 6px; }
       .composer { padding: 6px; }
     }
+    /* approvals, screenshots, image chips, settings (1.4) */
+    .appr { padding: 10px 12px; }
+    .appr .at2 { font-weight: 600; font-size: 12.5px; }
+    .appr .ad2 { display: block; font-family: var(--mono); font-size: 11.5px; white-space: pre-wrap; word-break: break-word; background: var(--bg0); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; margin: 7px 0 8px; max-height: 140px; overflow: auto; }
+    .appr .ab { display: flex; gap: 6px; flex-wrap: wrap; }
+    .appr .ab button { height: 26px; padding: 0 11px; border-radius: 7px; font-size: 11.5px; font-weight: 600; cursor: pointer; border: 1px solid var(--line2); background: var(--bg3); color: var(--txt); }
+    .appr .ab button.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+    .appr .res { font-size: 11px; color: var(--txt2); }
+    .ashot { display: block; width: min(100%, 300px); margin: 4px 0 6px; border-radius: 8px; border: 1px solid var(--line2); cursor: zoom-in; }
+    .shot-view { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.78); display: grid; place-items: center; padding: 16px; cursor: zoom-out; }
+    .shot-view img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+    .achip.img { padding: 2px 4px 2px 2px; gap: 6px; }
+    .achip.img img { width: 34px; height: 26px; object-fit: cover; border-radius: 5px; display: block; }
+    .settings { position: absolute; inset: 0; z-index: 70; background: var(--bg0); overflow-y: auto; display: none; }
+    .settings.on { display: block; }
+    .st-h { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 14px; background: var(--bg0); border-bottom: 1px solid var(--line); }
+    .st-h b { font-size: 13px; flex: 1; }
+    .st-sec { padding: 14px 14px 4px; }
+    .st-sec h3 { margin: 0 0 10px; font-size: 11px; font-weight: 600; color: var(--txt2); letter-spacing: .02em; }
+    .st-row { display: grid; gap: 6px; padding: 9px 0; border-top: 1px solid var(--line); }
+    .st-row:first-of-type { border-top: 0; }
+    .st-row .lb { font-size: 12.5px; font-weight: 600; }
+    .st-row .ds { font-size: 11.5px; color: var(--txt2); line-height: 1.45; }
+    .seg3 { display: flex; flex-wrap: wrap; gap: 4px; }
+    .seg3 button { height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line2); background: transparent; color: var(--txt2); font-size: 11.5px; cursor: pointer; }
+    .seg3 button.on { background: var(--acc-soft); border-color: var(--acc); color: var(--txt); font-weight: 600; }
+    .tg { display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; }
+    .tg input { width: 30px; height: 17px; appearance: none; border-radius: 999px; background: var(--bg4); position: relative; cursor: pointer; flex: none; transition: background .15s; }
+    .tg input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #fff; transition: transform .15s; }
+    .tg input:checked { background: var(--acc); }
+    .tg input:checked::after { transform: translateX(13px); }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chips span { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 11px; padding: 3px 4px 3px 8px; border-radius: 6px; background: var(--bg2); border: 1px solid var(--line); }
+    .chips button { border: 0; background: transparent; color: var(--txt3); cursor: pointer; font-size: 13px; line-height: 1; padding: 0 3px; }
+    .plan-card { padding: 12px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); display: grid; gap: 10px; }
+    .plan-card .pn { font-size: 15px; font-weight: 700; }
+    .plan-card .pr { font-size: 11.5px; color: var(--txt2); }
+    .up-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .up-row button { height: 28px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--line2); background: var(--bg3); color: var(--txt); font-size: 12px; font-weight: 600; cursor: pointer; }
+    .up-row button.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+    .mcp-row { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+    .mcp-row i { width: 8px; height: 8px; border-radius: 50%; background: var(--txt3); }
+    .mcp-row i.ready { background: var(--ok); } .mcp-row i.error { background: #f0475b; } .mcp-row i.connecting { background: #e5a50a; }
+    .mcp-row b { font-size: 12.5px; } .mcp-row em { font-style: normal; font-size: 11px; color: var(--txt3); }
+    .mcp-row .er { grid-column: 2 / 4; font-size: 11px; color: #f0475b; }
+    .st-sel { height: 28px; padding: 0 8px; border-radius: 7px; border: 1px solid var(--line2); background: var(--vscode-dropdown-background, var(--bg2)); color: var(--txt); font-size: 12px; }
+    .st-link { background: none; border: 0; color: var(--vscode-textLink-foreground, var(--acc)); font-size: 12px; cursor: pointer; padding: 0; }
   </style>
 </head>
 
@@ -1706,7 +1753,7 @@
         <button class="mm" id="btn-rules" title="Edit .devmind/rules.md"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>Project rules</button>
         <button class="mm" id="btn-scaffold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 17.5h7M17.5 14v7"/></svg>Scaffold a module</button>
         <div class="mm-sep"></div>
-        <button class="mm" id="btn-settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>Account and usage</button>
+        <button class="mm" id="btn-settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>Settings and permissions</button>
       </div>
     </div>
   </div>
@@ -1738,6 +1785,7 @@
 
     <div class="chat-col">
       <div class="msgs" id="msgs"></div>
+      <div class="settings" id="settings"><div class="st-h"><b>Settings</b><button class="ib" id="st-close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button></div><div id="st-body"></div></div>
       <div class="dropzone" id="dropzone"><div class="dz-in"><b>Drop to add as context</b><span>Files and folders from your project or computer. In VS Code, hold Shift while dropping.</span></div></div>
       <div class="composer" id="comp">
         <div class="runbar" id="runbar"><span class="rb-dot"></span><span class="rb-t" id="rb-t">DevMind is working…</span><button id="rb-pause" title="Pause after the current step">Pause</button><button id="rb-stop" class="danger" title="Stop the agent">Stop</button></div>
@@ -1768,7 +1816,7 @@
     </div>
   </div>
   <input type="file" id="file-input"
-    accept=".ts,.js,.tsx,.jsx,.json,.md,.css,.html,.py,.go,.rs,.java,.txt,.yaml,.yml,.sh" multiple />
+    accept=".ts,.js,.tsx,.jsx,.json,.md,.css,.html,.py,.go,.rs,.java,.txt,.yaml,.yml,.sh,.png,.jpg,.jpeg,.webp,.gif" multiple />
 
   <script>
     function hardFail(message) {
@@ -2055,8 +2103,12 @@
         if (cmd === 'clear') { vscode.postMessage({ type: 'clear' }); return; }
         vscode.postMessage({ type: 'slash', command: cmd, args: args }); return;
       }
+      if (MODE === 'ask' && atts.some(function (a) { return a.type === 'image'; })) {
+        setModeUI('agent'); vscode.postMessage({ type: 'setMode', mode: 'agent' });
+        addAlert('info-b', 'Switched to Agent mode: pictures are read in Agent mode. It still only changes files if you ask it to.');
+      }
       msgsEl.querySelector('.welcome') && msgsEl.querySelector('.welcome').remove();
-      histDone = true; addUser(text);
+      histDone = true; addUser(text + (atts.some(function (a) { return a.type === 'image'; }) ? '  🖼 ' + atts.filter(function (a) { return a.type === 'image'; }).length : ''));
       inp.value = ''; ar(); hideDrop();
       sending = true; sendBtn.disabled = true; curBot = null; rawBuf = '';
       showThink();
@@ -2072,14 +2124,19 @@
     function renderAtts() {
       if (!atts.length && !mentions.length) { attstrip.innerHTML = ''; return; }
       var h = '';
-      atts.forEach(function (a, i) { h += '<div class="achip"><span>📎 ' + esc(a.name) + '</span><button onclick="remAtt(' + i + ')">×</button></div>'; });
+      atts.forEach(function (a, i) { h += a.type === 'image'
+        ? '<div class="achip img" title="' + esc(a.name) + '"><img src="' + a.content + '" alt=""><button onclick="remAtt(' + i + ')">×</button></div>'
+        : '<div class="achip"><span>📎 ' + esc(a.name) + '</span><button onclick="remAtt(' + i + ')">×</button></div>'; });
       mentions.forEach(function (m, i) { h += '<div class="achip men"><span>@ ' + esc(m.name) + '</span><button onclick="remMen(' + i + ')">×</button></div>'; });
       attstrip.innerHTML = h;
     }
     window.remAtt = function (i) { atts.splice(i, 1); renderAtts(); };
     window.remMen = function (i) { mentions.splice(i, 1); renderAtts(); };
     fi && fi.addEventListener('change', function () {
-      Promise.all(Array.from(fi.files).map(function (f) { return f.text().then(function (c) { atts.push({ type: 'file', name: f.name, content: c }); }).catch(function () { }); })).then(renderAtts);
+      Promise.all(Array.from(fi.files).map(function (f) {
+        if (/^image\//.test(f.type)) return imageToAtt(f).then(function (a) { if (a) atts.push(a); });
+        return f.text().then(function (c) { atts.push({ type: 'file', name: f.name, content: c }); }).catch(function () { });
+      })).then(renderAtts);
       fi.value = '';
     });
 
@@ -2117,9 +2174,83 @@
     sendBtn.addEventListener('click', send);
     document.getElementById('btn-new').addEventListener('click', function () { vscode.postMessage({ type: 'newSession' }); });
     document.getElementById('btn-sessions').addEventListener('click', function () { var v = spop.style.display === 'block'; spop.style.display = v ? 'none' : 'block'; this.classList.toggle('on', !v); if (!v) vscode.postMessage({ type: 'getSessions' }); });
-    document.getElementById('btn-settings').addEventListener('click', function () { vscode.postMessage({ type: 'openOnboarding' }); });
+    document.getElementById('btn-settings').addEventListener('click', openSettings);
     document.getElementById('btn-scaffold').addEventListener('click', function () { vscode.postMessage({ type: 'scaffold' }); });
     document.getElementById('btn-att').addEventListener('click', function () { fi && fi.click(); });
+    /* ── Images: paste, attach or drop screenshots ── */
+    function imageToAtt(file) {
+      return new Promise(function (resolve) {
+        if (file.size > 20000000) { addAlert('warn-b', 'That image is over 20 MB.'); return resolve(null); }
+        var r = new FileReader();
+        r.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            var k = Math.min(1, 1600 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k);
+            var c = document.createElement('canvas'); c.width = w; c.height = h;
+            var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+            resolve({ type: 'image', name: file.name && file.name !== 'image.png' ? file.name : 'screenshot-' + new Date().toTimeString().slice(0, 8).replace(/:/g, '') + '.jpg', content: c.toDataURL('image/jpeg', 0.85) });
+          };
+          img.onerror = function () { resolve(null); };
+          img.src = r.result;
+        };
+        r.onerror = function () { resolve(null); };
+        r.readAsDataURL(file);
+      });
+    }
+    inp.addEventListener('paste', function (e) {
+      var files = Array.from((e.clipboardData && e.clipboardData.items) || []).filter(function (it) { return it.kind === 'file' && /^image\//.test(it.type); }).map(function (it) { return it.getAsFile(); }).filter(Boolean);
+      if (!files.length) return;
+      e.preventDefault();
+      if (atts.filter(function (a) { return a.type === 'image'; }).length + files.length > 4) { addAlert('warn-b', 'Up to 4 pictures per message.'); files = files.slice(0, Math.max(0, 4 - atts.filter(function (a) { return a.type === 'image'; }).length)); }
+      Promise.all(files.map(imageToAtt)).then(function (list) { list.forEach(function (a) { if (a) atts.push(a); }); renderAtts(); });
+    });
+
+    /* ── Settings ── */
+    var stEl = document.getElementById('settings'), stBody = document.getElementById('st-body'), stData = null;
+    function openSettings() { stEl.classList.add('on'); vscode.postMessage({ type: 'getSettings' }); }
+    document.getElementById('st-close').addEventListener('click', function () { stEl.classList.remove('on'); });
+    function seg(key, cur, opts) { return '<div class="seg3" data-key="' + key + '">' + opts.map(function (o) { return '<button data-v="' + o[0] + '" class="' + (cur === o[0] ? 'on' : '') + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>'; }
+    function tog(key, on, label, desc) { return '<label class="tg"><span><span class="lb">' + esc(label) + '</span>' + (desc ? '<br><span class="ds">' + esc(desc) + '</span>' : '') + '</span><input type="checkbox" data-key="' + key + '"' + (on ? ' checked' : '') + '></label>'; }
+    function renderSettings(d) {
+      stData = d;
+      var PLANS = { free: 'Free', solo: 'Solo', pro: 'Pro', team: 'Team' };
+      var cmdDesc = { ask: 'DevMind asks before every command.', safe: 'Tests, builds, lint and git status run on their own. Anything else asks first.', always: 'Every command runs without asking. Only use this in projects you trust.' };
+      var h = '<div class="st-sec"><h3>Plan</h3><div class="plan-card"><div><div class="pn">' + esc(PLANS[d.plan] || d.plan) + '</div><div class="pr">' + (d.signedIn ? d.remaining + ' requests left today' : 'Not signed in') + '</div></div>';
+      var ups = [['solo', 'Solo · ₹799'], ['pro', 'Pro · ₹1,699'], ['team', 'Team · ₹1,399/seat']].filter(function (p) { return p[0] !== d.plan; });
+      h += '<div class="up-row">' + ups.map(function (p, i) { return '<button data-up="' + p[0] + '" class="' + (p[0] === 'pro' ? 'pri' : '') + '">' + (d.plan === 'free' || i === 0 ? 'Upgrade to ' : 'Switch to ') + esc(p[1]) + '</button>'; }).join('') + '</div>';
+      h += '<button class="st-link" data-act="account">Usage, billing history and sign out</button></div></div>';
+      h += '<div class="st-sec"><h3>What the agent can do without asking</h3>';
+      h += '<div class="st-row"><span class="lb">Terminal commands</span>' + seg('permissions.commands', d.commands, [['ask', 'Ask every time'], ['safe', 'Allow tests and builds'], ['always', 'Always run']]) + '<span class="ds">' + cmdDesc[d.commands] + '</span></div>';
+      h += '<div class="st-row"><span class="lb">Opening sites in the browser</span>' + seg('permissions.browser', d.browser, [['ask', 'Ask per site'], ['always', 'Always allow']]) + '</div>';
+      h += '<div class="st-row"><span class="lb">MCP tools</span>' + seg('permissions.mcp', d.mcpMode, [['ask', 'Ask per tool'], ['always', 'Always allow']]) + '</div>';
+      var allowed = (d.allowedCommands || []).map(function (c) { return ['commands', c]; }).concat((d.allowedTools || []).map(function (t) { return ['tools', t]; }));
+      h += '<div class="st-row"><span class="lb">Always allowed</span>' + (allowed.length ? '<div class="chips">' + allowed.map(function (a) { return '<span>' + esc(a[1]) + '<button data-rm="' + esc(a[0]) + '" data-v="' + esc(a[1]) + '" title="Remove">×</button></span>'; }).join('') + '</div>' : '<span class="ds">Nothing yet. Choose “Always allow” on a request to add it here.</span>') + '</div></div>';
+      h += '<div class="st-sec"><h3>Browser testing</h3><div class="st-row">' + tog('browser.enabled', d.browserEnabled, 'Let the agent test web apps', 'It opens your app in Chrome, Edge or Chromium, clicks through it, reads console errors and looks at screenshots.') + '</div><div class="st-row">' + tog('browser.showWindow', d.browserShow, 'Show the browser window', 'Off runs it in the background.') + '</div></div>';
+      h += '<div class="st-sec"><h3>MCP servers</h3>';
+      if ((d.mcp || []).length) d.mcp.forEach(function (m) { h += '<div class="mcp-row"><i class="' + esc(m.state) + '"></i><b>' + esc(m.name) + '</b><em>' + (m.state === 'ready' ? m.tools + ' tools' : esc(m.state)) + '</em><span></span><em>' + esc(m.source) + '</em><span></span>' + (m.error ? '<div class="er">' + esc(m.error) + '</div>' : '') + '</div>'; });
+      else h += '<div class="ds" style="padding-bottom:8px">Connect databases, GitHub, Jira, Figma and more. Same format as Cursor and Claude.</div>';
+      h += '<div class="up-row" style="padding:8px 0 4px"><button data-act="mcpEdit">' + ((d.mcp || []).length ? 'Edit servers' : 'Add a server') + '</button><button data-act="mcpReload">Reconnect</button></div></div>';
+      h += '<div class="st-sec"><h3>Language</h3><div class="st-row"><span class="lb">Replies</span><select class="st-sel" data-key="replyLanguage"><option value="english">English</option><option value="hinglish">Hinglish</option><option value="hindi">Hindi</option></select></div><div class="st-row"><span class="lb">Voice input</span><select class="st-sel" data-key="voiceLanguage"><option value="auto">Detect</option><option value="en">English</option><option value="hi">Hindi or Hinglish</option></select></div></div>';
+      h += '<div class="st-sec" style="padding-bottom:20px"><h3>Editor</h3><div class="st-row">' + tog('enableInline', d.inline, 'Inline autocomplete', 'Suggestions as you type.') + '</div></div>';
+      stBody.innerHTML = h;
+      stBody.querySelector('[data-key="replyLanguage"]').value = d.replyLanguage;
+      stBody.querySelector('[data-key="voiceLanguage"]').value = d.voiceLanguage;
+    }
+    stBody.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      var sg = b.closest('.seg3');
+      if (sg && b.dataset.v) { vscode.postMessage({ type: 'setSetting', key: sg.dataset.key, value: b.dataset.v }); return; }
+      if (b.dataset.up) { vscode.postMessage({ type: 'upgrade', plan: b.dataset.up }); return; }
+      if (b.dataset.rm) { vscode.postMessage({ type: 'removeAllowed', list: b.dataset.rm, value: b.dataset.v }); return; }
+      if (b.dataset.act === 'account') vscode.postMessage({ type: 'openOnboarding' });
+      if (b.dataset.act === 'mcpEdit') vscode.postMessage({ type: 'openMcpConfig' });
+      if (b.dataset.act === 'mcpReload') { b.textContent = 'Connecting…'; vscode.postMessage({ type: 'mcpReload' }); }
+    });
+    stBody.addEventListener('change', function (e) {
+      var t = e.target; if (!t.dataset || !t.dataset.key) return;
+      vscode.postMessage({ type: 'setSetting', key: t.dataset.key, value: t.type === 'checkbox' ? t.checked : t.value });
+    });
+
     /* ── More menu and plan pill ── */
     var moreMenu = document.getElementById('more-menu'), btnMore = document.getElementById('btn-more');
     btnMore.addEventListener('click', function (e) { e.stopPropagation(); var on = !moreMenu.classList.contains('on'); moreMenu.classList.toggle('on', on); btnMore.classList.toggle('on', on); });
@@ -2190,7 +2321,7 @@
       // Files from the computer with no path: read them here (folders are walked, text files only).
       var items = Array.from(dt.items || []).map(function (it) { return it.webkitGetAsEntry ? it.webkitGetAsEntry() : null; }).filter(Boolean);
       var added = 0, skipped = 0, jobs = [];
-      function readFile(entry, name) { return new Promise(function (res) { entry.file(function (f) { if (f.size > 300000 || added >= 25) { skipped++; return res(); } f.text().then(function (c) { if (c.indexOf('\u0000') >= 0) skipped++; else { atts.push({ type: 'file', name: name, content: c }); added++; } res(); }).catch(function () { skipped++; res(); }); }, function () { skipped++; res(); }); }); }
+      function readFile(entry, name) { return new Promise(function (res) { entry.file(function (f) { if (/^image\//.test(f.type)) { return imageToAtt(f).then(function (a) { if (a) { atts.push(a); added++; } res(); }); } if (f.size > 300000 || added >= 25) { skipped++; return res(); } f.text().then(function (c) { if (c.indexOf('\u0000') >= 0) skipped++; else { atts.push({ type: 'file', name: name, content: c }); added++; } res(); }).catch(function () { skipped++; res(); }); }, function () { skipped++; res(); }); }); }
       function walk(entry, prefix, depth) {
         if (entry.isFile) return readFile(entry, prefix + entry.name);
         if (!entry.isDirectory || depth > 5 || /^(node_modules|\.git|dist|build|out|\.next|coverage)$/.test(entry.name)) return Promise.resolve();
@@ -2285,11 +2416,24 @@
     function agentText(t) { var d = document.createElement('div'); d.className = 'agent-text'; d.innerHTML = md(t); agentSteps().appendChild(d); scroll(); }
     function agentApproval(m) {
       var d = document.createElement('div'); d.className = 'appr';
-      d.innerHTML = '<div><b>Run this command?</b> <span style="color:var(--txt2)">in ' + esc(m.cwd || '.') + '</span></div><code>' + esc(m.command) + '</code><div class="ab"><button class="pri">Run</button><button>Skip</button></div>';
+      var kind = m.kind || 'command';
+      var yes = kind === 'command' ? 'Run' : kind === 'browser' ? 'Open' : 'Allow';
+      var alwaysLabel = kind === 'command' ? 'Always allow ' + (m.key || '') : kind === 'browser' ? 'Always allow ' + (m.key || 'this site') : 'Always allow this tool';
+      var title = m.title || 'Run this command?', detail = m.detail || ((m.command || '') + (m.cwd && m.cwd !== '.' ? '\n(in ' + m.cwd + ')' : ''));
+      d.innerHTML = '<div class="at2">' + esc(title) + '</div><code class="ad2">' + esc(detail) + '</code><div class="ab"><button class="pri">' + yes + '</button><button>' + esc(alwaysLabel.slice(0, 48)) + '</button><button>Skip</button></div>';
       var bs = d.querySelectorAll('button');
-      bs[0].addEventListener('click', function () { d.classList.add('done'); vscode.postMessage({ type: 'agentApprove', id: m.id, approved: true }); });
-      bs[1].addEventListener('click', function () { d.classList.add('done'); vscode.postMessage({ type: 'agentApprove', id: m.id, approved: false }); });
+      var done = function (label, msg) { d.querySelector('.ab').outerHTML = '<div class="res">' + esc(label) + '</div>'; vscode.postMessage(msg); };
+      bs[0].addEventListener('click', function () { done('Allowed once', { type: 'agentApprove', id: m.id, approved: true }); });
+      bs[1].addEventListener('click', function () { done('Always allowed. Change this in Settings.', { type: 'agentApprove', id: m.id, approved: true, always: true }); });
+      bs[2].addEventListener('click', function () { done('Skipped', { type: 'agentApprove', id: m.id, approved: false }); });
       agentSteps().appendChild(d); scroll();
+    }
+    function agentImage(m) {
+      var row = agentSteps().querySelector('[data-id="' + m.id + '"]');
+      var img = document.createElement('img'); img.className = 'ashot'; img.src = m.url; img.alt = 'Screenshot';
+      img.addEventListener('click', function () { var v = document.createElement('div'); v.className = 'shot-view'; v.innerHTML = '<img src="' + m.url + '" alt="">'; v.onclick = function () { v.remove(); }; document.body.appendChild(v); });
+      if (row && row.parentNode) row.parentNode.insertBefore(img, row.nextSibling); else agentSteps().appendChild(img);
+      scroll();
     }
     var chgOpen = null;
     function renderChanges(files) {
@@ -2341,6 +2485,8 @@
       if (m.type === 'agentStep') { remThink(); agentStep(m); if (m.status !== 'running') showThink(); return; }
       if (m.type === 'agentText') { remThink(); agentText(m.text || ''); showThink(); return; }
       if (m.type === 'agentApproval') { remThink(); agentApproval(m); return; }
+      if (m.type === 'agentImage') { agentImage(m); return; }
+      if (m.type === 'settings') { renderSettings(m.data); return; }
       if (m.type === 'agentChanges') { renderChanges(m.files); return; }
       if (m.type === 'agentFinal') {
         remThink();

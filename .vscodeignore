@@ -11,6 +11,7 @@ src/**
 
 # Exclude node_modules and dev files
 node_modules/**
+!node_modules/ws/**
 **/*.map
 .eslintrc.json
 tsconfig.json

@@ -3,8 +3,9 @@ import { DeepSeekClient } from '../utils/deepseekClient';
 import { AgentTools, ToolCall } from './tools';
 import { ChangeTracker, ChangeSummary } from './changeTracker';
 
+export type UserPart = { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
 export type AgentMessage =
-  | { role: 'user'; content: string }
+  | { role: 'user'; content: string | UserPart[] }
   | { role: 'assistant'; content: string | null; tool_calls?: ToolCall[]; reasoning_content?: string }
   | { role: 'tool'; tool_call_id: string; content: string };
 
@@ -17,6 +18,7 @@ export interface AgentUI {
   fileEdited?(rel: string): void;
   paused?(isPaused: boolean): void;
   todos?(list: Array<{ content: string; status: string }>): void;
+  image?(stepId: string, dataUrl: string): void;
 }
 
 const MAX_STEPS = 50;
@@ -51,6 +53,8 @@ export class AgentRunner {
   isPaused() { return this.paused; }
 
   /** A message the user sent while the agent was working; it's given to the model before its next step. */
+  private pendingImages: Array<{ title: string; url: string }> = [];
+
   addNote(text: string) { const t = text.trim(); if (t) this.notes.push(t); }
 
   private waitIfPaused(): Promise<void> {
@@ -59,14 +63,17 @@ export class AgentRunner {
   }
 
   /** Runs one user request to completion. Mutates and returns the conversation. */
-  async run(history: AgentMessage[], userContent: string, opts: { intent: string; projectMemory: string; rules?: string; memories?: string }): Promise<string> {
+  async run(history: AgentMessage[], userContent: string | UserPart[], opts: { intent: string; projectMemory: string; rules?: string; memories?: string; extra?: import('./extraTools').ExtraTools }): Promise<string> {
     this.cancelled = false;
     history.push({ role: 'user', content: userContent });
     const tools = new AgentTools(this.root, this.tracker, {
       approveCommand: (c, cwd) => this.ui.approveCommand(c, cwd),
       remember: (t, s) => this.ui.remember(t, s),
       isCancelled: () => this.cancelled,
+      extra: opts.extra,
     });
+    // Images a tool sent back this step (screenshots, MCP images), handed to the model as a follow-up message.
+    let stepImages: Array<{ title: string; url: string }> = [];
 
     let turnId = '';
     let finalText = '';
@@ -88,6 +95,7 @@ export class AgentRunner {
         res = await this.client.agentStep({
           messages: history, turnId: turnId || undefined, intent: opts.intent, projectMemory: opts.projectMemory,
           rules: opts.rules || undefined, memories: opts.memories || undefined, clientTools: ['todo_write'],
+          extraTools: opts.extra?.definitions(),
         });
       } catch (e) { this.ui.step(thinkId, 'Thinking', 'error'); throw e; }
       turnId = res.turnId;
@@ -127,6 +135,12 @@ export class AgentRunner {
         if (['edit_file', 'write_file', 'delete_file'].includes(c.function.name)) editVersion++;
       }
       for (const c of calls) history.push({ role: 'tool', tool_call_id: c.id, content: results.get(c.id) ?? 'No result.' });
+      stepImages = this.pendingImages.splice(0);
+      if (stepImages.length) {
+        const imgs = stepImages.slice(-3);
+        history.push({ role: 'user', content: [{ type: 'text', text: `[tool image] ${imgs.map((i) => i.title).join('; ')}` }, ...imgs.map((i) => ({ type: 'image_url' as const, image_url: { url: i.url } }))] });
+        stepImages = [];
+      }
 
       if (serial.length) this.ui.changes(await this.tracker.summary());
       if (step === MAX_STEPS - 1) finalText = '_Stopped after the maximum number of steps. Send "continue" to keep going._';
@@ -142,6 +156,7 @@ export class AgentRunner {
     const r = await tools.run(call);
     this.ui.step(call.id, r.title || label, r.ok ? 'ok' : 'error', r.detail || (r.ok ? undefined : r.output.split('\n')[0].slice(0, 160)));
     results.set(call.id, r.output);
+    for (const url of r.images || []) { this.pendingImages.push({ title: r.title || label, url }); this.ui.image?.(call.id, url); }
     if (r.ok && ['edit_file', 'write_file'].includes(call.function.name)) {
       try { this.ui.fileEdited?.(JSON.parse(call.function.arguments || '{}').path); } catch { /* ignore */ }
     }
@@ -157,7 +172,11 @@ function describeSafe(c: ToolCall): string {
   try { return describe(c.function.name, JSON.parse(c.function.arguments || '{}')); } catch { return c.function.name; }
 }
 
+let extraLabel: ((n: string, a: any) => string) | null = null;
+export function setExtraLabel(fn: (n: string, a: any) => string) { extraLabel = fn; }
+
 function describe(name: string, a: any): string {
+  if (extraLabel && (name.startsWith('browser_') || name.startsWith('mcp__'))) return extraLabel(name, a);
   switch (name) {
     case 'list_dir': return `List ${a.path || '.'}`;
     case 'read_file': return `Read ${a.path}`;
@@ -180,6 +199,7 @@ export function compactHistory(history: AgentMessage[], keep = 400): AgentMessag
   const lastUser = slice.map((m) => m.role).lastIndexOf('user');
   return slice.map((m, i) => {
     if (m.role === 'tool' && i < lastUser && m.content.length > 1500) return { ...m, content: m.content.slice(0, 1200) + '\n... (trimmed)' };
+    if (m.role === 'user' && i < lastUser && Array.isArray(m.content)) return { ...m, content: m.content.map((p) => p.type === 'image_url' ? { type: 'text' as const, text: '[image]' } : p) };
     if (m.role === 'assistant' && i < lastUser && m.reasoning_content && m.reasoning_content.length > 2000) return { ...m, reasoning_content: m.reasoning_content.slice(0, 1800) + ' …' };
     return m;
   });

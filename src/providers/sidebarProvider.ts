@@ -20,8 +20,12 @@ import { Checkpoints } from '../agent/checkpoints';
 import { InlineDiff } from '../agent/inlineDiff';
 import { MemoryStore } from '../agent/memory';
 import { Recorder, NoRecorderError } from '../voice/recorder';
+import { McpHub } from '../agent/mcp';
+import { ExtraTools, ApprovalRequest } from '../agent/extraTools';
+import { setExtraLabel } from '../agent/agentRunner';
+import { commandAllowed, commandKey, rememberAllow, commandMode, browserMode, mcpMode, allowedCommands, allowedTools } from '../agent/permissions';
 
-interface Attachment { type: 'file'; name: string; content: string; language?: string; }
+interface Attachment { type: 'file' | 'image'; name: string; content: string; language?: string; }
 interface ChatMsg    { role: 'user' | 'assistant'; content: string; checkpoint?: string; }
 interface ChatSession {
   id: string;
@@ -53,6 +57,9 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   private openedThisTurn = new Set<string>();
   private runner?: AgentRunner;
   private recorder = new Recorder();
+  private mcp!: McpHub;
+  private extra!: ExtraTools;
+  private approvalMeta = new Map<string, ApprovalRequest>();
   private approvals = new Map<string, (ok: boolean) => void>();
   private changeTimer?: NodeJS.Timeout;
 
@@ -63,6 +70,11 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     private readonly usage:        UsageTracker,
     private readonly dashboardUrl: string
   ) {
+    this.mcp = new McpHub(this.context);
+    this.extra = new ExtraTools(this.mcp, (req) => this.askApproval(req));
+    setExtraLabel((n, a) => this.extra.label(n, a));
+    this.mcp.changed(() => this.sendSettings());
+    this.context.subscriptions.push({ dispose: () => { this.extra.dispose(); this.mcp.dispose(); } });
     this.loadSessions();
     this.intent = this.context.workspaceState.get<typeof this.intent>(this.intentKey, 'build');
     this.projectMemory = this.context.workspaceState.get<string>(this.memoryKey, '');
@@ -100,7 +112,19 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
             else await this.handleChat(msg.text, msg.attachments || [], msg.mentionedFiles || []);
             break;
           case 'setMode':         this.setMode(String(msg.mode || 'agent')); break;
-          case 'agentApprove':    this.resolveApproval(String(msg.id || ''), Boolean(msg.approved)); break;
+          case 'agentApprove': {
+            const id = String(msg.id || ''); const meta = this.approvalMeta.get(id);
+            if (msg.always && meta) await rememberAllow(meta.kind, meta.key);
+            this.resolveApproval(id, Boolean(msg.approved || msg.always));
+            if (msg.always) this.sendSettings();
+            break;
+          }
+          case 'getSettings':     await this.sendSettings(); break;
+          case 'setSetting':      await this.setSetting(String(msg.key || ''), msg.value); break;
+          case 'removeAllowed':   await this.removeAllowed(String(msg.list || ''), String(msg.value || '')); break;
+          case 'mcpReload':       await this.mcp.reload(); await this.sendSettings(); break;
+          case 'openMcpConfig':   await this.openMcpConfig(); break;
+          case 'upgrade':         this.openUpgrade(String(msg.plan || 'pro')); break;
           case 'agentDiff':       await this.tracker.showDiff(String(msg.path || '')); break;
           case 'agentKeep':       this.tracker.keep(msg.path ? String(msg.path) : undefined); break;
           case 'agentUndo':       await this.tracker.undo(msg.path ? String(msg.path) : undefined); break;
@@ -595,6 +619,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   }
 
   private resolveApproval(id: string, ok: boolean) {
+    this.approvalMeta.delete(id);
     const fn = this.approvals.get(id);
     if (fn) { this.approvals.delete(id); fn(ok); }
   }
@@ -604,6 +629,74 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     this.changeTimer = setTimeout(async () => {
       this.post({ type: 'agentChanges', files: await this.tracker.summary() });
     }, 120);
+  }
+
+  // ── Approvals: commands, browser, MCP tools ─────────────────────────
+  private askApproval(req: ApprovalRequest): Promise<boolean> {
+    const id = `ap_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    this.approvalMeta.set(id, req);
+    this.post({ type: 'agentApproval', id, kind: req.kind, title: req.title, detail: req.detail, key: req.key });
+    return new Promise<boolean>((resolve) => this.approvals.set(id, resolve));
+  }
+
+  // ── Settings view in the chat ───────────────────────────────────────
+  private async sendSettings() {
+    const c = vscode.workspace.getConfiguration('devmind');
+    this.post({
+      type: 'settings',
+      data: {
+        plan: this.usage.getPlan(), remaining: this.usage.getRemaining(), signedIn: Boolean(getApiKey()),
+        commands: commandMode(), browser: browserMode(), mcpMode: mcpMode(),
+        allowedCommands: allowedCommands(), allowedTools: allowedTools(),
+        browserEnabled: c.get<boolean>('browser.enabled', true), browserShow: c.get<boolean>('browser.showWindow', false),
+        voiceLanguage: c.get<string>('voiceLanguage', 'auto'), replyLanguage: c.get<string>('replyLanguage', 'english'),
+        inline: c.get<boolean>('enableInline', true),
+        mcp: this.mcp.status(),
+      },
+    });
+  }
+
+  private async setSetting(key: string, value: any) {
+    const allowed: Record<string, (v: any) => boolean> = {
+      'permissions.commands': (v) => ['ask', 'safe', 'always'].includes(v),
+      'permissions.browser': (v) => ['ask', 'always'].includes(v),
+      'permissions.mcp': (v) => ['ask', 'always'].includes(v),
+      'browser.enabled': (v) => typeof v === 'boolean',
+      'browser.showWindow': (v) => typeof v === 'boolean',
+      'voiceLanguage': (v) => ['auto', 'en', 'hi'].includes(v),
+      'replyLanguage': (v) => ['english', 'hindi', 'hinglish'].includes(v),
+      'enableInline': (v) => typeof v === 'boolean',
+    };
+    if (!allowed[key]?.(value)) return;
+    await vscode.workspace.getConfiguration('devmind').update(key, value, vscode.ConfigurationTarget.Global);
+    await this.sendSettings();
+  }
+
+  private async removeAllowed(list: string, value: string) {
+    const key = list === 'tools' ? 'permissions.allowedTools' : 'permissions.allowedCommands';
+    const cur = vscode.workspace.getConfiguration('devmind').get<string[]>(key, []) || [];
+    await vscode.workspace.getConfiguration('devmind').update(key, cur.filter((x) => x !== value), vscode.ConfigurationTarget.Global);
+    await this.sendSettings();
+  }
+
+  private async openMcpConfig() {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri;
+    if (!root) { await vscode.commands.executeCommand('workbench.action.openSettingsJson'); return; }
+    const uri = vscode.Uri.joinPath(root, '.devmind', 'mcp.json');
+    try { await vscode.workspace.fs.stat(uri); } catch {
+      const sample = { mcpServers: { github: { command: 'npx', args: ['-y', '@modelcontextprotocol/server-github'], env: { GITHUB_PERSONAL_ACCESS_TOKEN: '${env:GITHUB_TOKEN}' } } } };
+      await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(JSON.stringify(sample, null, 2) + '\n'));
+    }
+    await vscode.window.showTextDocument(uri);
+  }
+
+  /** Opens checkout for a plan on the website; the plan updates here when you come back. */
+  private openUpgrade(plan: string) {
+    const p = ['solo', 'pro', 'team'].includes(plan) ? plan : 'pro';
+    void vscode.env.openExternal(vscode.Uri.parse(`${this.dashboardUrl.replace(/\/$/, '')}/billing?plan=${p}&from=editor`));
+    const sub = vscode.window.onDidChangeWindowState((st) => {
+      if (st.focused) { sub.dispose(); void vscode.commands.executeCommand('devmind.syncPlan').then(() => this.sendSettings(), () => undefined); }
+    });
   }
 
   // ── Rating prompt ──────────────────────────────────────────────────
@@ -745,10 +838,13 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
       const rf = indexer?.readFile(m.path);
       if (rf) parts.push(`\n<file path="${m.path}">\n${rf.content.slice(0, 40000)}\n</file>`);
     }
-    for (const a of attachments.filter((x) => x.content).slice(0, 8)) {
+    for (const a of attachments.filter((x) => x.content && x.type !== 'image').slice(0, 8)) {
       parts.push(`\n<attachment name="${a.name}">\n${a.content.slice(0, 40000)}\n</attachment>`);
     }
-    return parts.join('');
+    const images = attachments.filter((x) => x.type === 'image' && /^data:image\/(png|jpeg|webp|gif);base64,/.test(x.content)).slice(0, 4);
+    if (!images.length) return parts.join('');
+    return [{ type: 'text' as const, text: parts.join('') + `\n(${images.length} image${images.length > 1 ? 's' : ''} attached: ${images.map((i) => i.name).join(', ')})` },
+      ...images.map((i) => ({ type: 'image_url' as const, image_url: { url: i.content } }))];
   }
 
   private async handleAgent(text: string, attachments: Attachment[], mentionedFiles: Array<{ path: string }>) {
@@ -798,17 +894,16 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
         void vscode.window.showTextDocument(uri, { preview: true, preserveFocus: true, viewColumn: vscode.ViewColumn.One }).then(undefined, () => undefined);
       },
       approveCommand: (command, cwd) => {
-        const auto = vscode.workspace.getConfiguration('devmind').get<boolean>('agent.autoRunCommands', false);
-        if (auto) return Promise.resolve(true);
-        const id = `ap_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        this.post({ type: 'agentApproval', id, command, cwd });
-        return new Promise<boolean>((resolve) => this.approvals.set(id, resolve));
+        if (commandAllowed(command)) return Promise.resolve(true);
+        return this.askApproval({ kind: 'command', key: commandKey(command), title: 'Run this command?', detail: command + (cwd && cwd !== '.' ? `\n(in ${cwd})` : '') });
       },
+      image: (stepId, url) => this.post({ type: 'agentImage', id: stepId, url }),
     });
 
     try {
+      await Promise.race([this.mcp.ensure(true), new Promise((r) => setTimeout(r, 20_000))]);
       const final = await this.runner.run(history, content, {
-        intent: this.intent, projectMemory: this.projectMemory, rules: rules.text, memories: this.memory.memoriesPrompt(),
+        intent: this.intent, projectMemory: this.projectMemory, rules: rules.text, memories: this.memory.memoriesPrompt(), extra: this.extra,
       });
       session.agent = compactHistory(history);
       session.messages.push({ role: 'assistant', content: final });

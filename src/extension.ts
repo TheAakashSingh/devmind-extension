@@ -211,7 +211,8 @@ export function activate(context: vscode.ExtensionContext) {
     refreshBar();
     sidebar.refresh();
     renderAccount?.();
-  }
+  }  context.subscriptions.push(vscode.commands.registerCommand('devmind.syncPlan', () => syncPlan()));
+
 
   refreshBar();
   usage.onChange(refreshBar);

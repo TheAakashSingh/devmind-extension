@@ -12,7 +12,10 @@ DevMind is an AI coding agent for **VS Code, Cursor and Windsurf**. Ask for a ch
 
 - **An agent that finishes the job.** It thinks before each step, writes a plan you can watch, edits across files, and fixes what your tests catch.
 - **Nothing changes without you.** Every edit is a diff with Keep and Undo, and every request saves a checkpoint you can restore.
-- **Speak your task.** Voice input in English, Hindi or Hinglish, right in the chat box.
+- **Checks its own UI work.** It opens your app in a real browser, clicks through it, reads console errors and looks at screenshots.
+- **Speak or paste.** Voice input in English, Hindi or Hinglish, and pasted screenshots it can read.
+- **MCP tools.** Connect GitHub, databases, Jira, Figma and more, the same way as in Cursor and Claude.
+- **You decide what runs.** Ask every time, auto-run tests and builds, or always allow, per command, site and tool.
 - **Built for freelancers and agencies.** Turn a client's brief into an estimate, a priced Word proposal and a task list. `/proposal`
 - **Fair pricing in ₹ and $.** Free plan to start. Paid plans from ₹799 a month.
 
