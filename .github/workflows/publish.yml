@@ -20,6 +20,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Test (a failing test stops the release)
+        run: npm test
+        env:
+          NODE_PATH: ${{ github.workspace }}/test/fake
+          DEVMIND_TEST_BROWSER: /usr/bin/google-chrome
       - run: npx -y @vscode/vsce@latest package --out devmind-agent.vsix
       - name: Which tokens are set
         run: |

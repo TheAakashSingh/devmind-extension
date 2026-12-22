@@ -23,10 +23,9 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
 
     const cfg = vscode.workspace.getConfiguration('devmind');
     if (!cfg.get<boolean>('enableInline', true)) { return null; }
-    if (!this.usage.canComplete())               { return null; }
 
     // Debounce
-    const delay = cfg.get<number>('inlineDelay', 350);
+    const delay = cfg.get<number>('inlineDelay', 250);
     await new Promise<void>(res => {
       if (this.timer) { clearTimeout(this.timer); }
       this.timer = setTimeout(res, delay);
@@ -42,7 +41,7 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
 
     const contextLines = cfg.get<number>('contextLines', 60);
     const prefix       = this.before(doc, pos, contextLines);
-    const suffix       = this.after(doc, pos, 10);
+    const suffix       = this.after(doc, pos, 30);
     const lang         = doc.languageId;
     const fileName     = doc.fileName.split(/[\\/]/).pop() || '';
 
@@ -81,7 +80,6 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
       this.cache.set(cacheKey, completion);
       setTimeout(() => this.cache.delete(cacheKey), 90_000);
 
-      this.usage.record();
       return this.wrap(completion, pos);
     } catch {
       return null;

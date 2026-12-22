@@ -4,6 +4,43 @@ import { BrowserPanel } from './browserPanel';
 import { McpHub } from './mcp';
 import { ToolResult } from './tools';
 import { toolAllowed } from './permissions';
+import { CodeIndex } from './codeIndex';
+
+const CODE_GLOB = '**/*.{ts,tsx,js,jsx,mjs,cjs,py,go,rs,java,kt,cs,php,rb,swift,dart,vue,svelte,css,scss,html,sql,prisma,graphql,md,yml,yaml}';
+const SKIP_GLOB = '**/{node_modules,.git,dist,out,build,.next,.nuxt,.turbo,coverage,.venv,venv,__pycache__,vendor,target,bin,obj}/**';
+
+/** The project's search index: built on first use, updated when files change. */
+class ProjectIndex {
+  private ix = new CodeIndex();
+  private ready: Promise<void> | null = null;
+  private watcher: vscode.FileSystemWatcher | null = null;
+  ensure(): Promise<void> {
+    if (!this.ready) this.ready = this.build();
+    return this.ready;
+  }
+  private async build() {
+    const root = vscode.workspace.workspaceFolders?.[0]?.uri; if (!root) return;
+    const files = await vscode.workspace.findFiles(CODE_GLOB, SKIP_GLOB, 8000);
+    await Promise.all(files.map((u) => this.add(u)));
+    this.watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, CODE_GLOB));
+    this.watcher.onDidChange((u) => void this.add(u));
+    this.watcher.onDidCreate((u) => void this.add(u));
+    this.watcher.onDidDelete((u) => this.ix.removeFile(vscode.workspace.asRelativePath(u, false)));
+  }
+  private async add(u: vscode.Uri) {
+    const rel = vscode.workspace.asRelativePath(u, false);
+    if (/(^|\/)(node_modules|\.git|dist|out|build|\.next|vendor|target)\//.test(rel) || /\.min\.|lock\.json$|\.lock$/.test(rel)) return;
+    try {
+      const st = await vscode.workspace.fs.stat(u); if (st.size > 300_000) return;
+      this.ix.setFile(rel, new TextDecoder().decode(await vscode.workspace.fs.readFile(u)));
+    } catch { this.ix.removeFile(rel); }
+  }
+  search(q: string, limit: number, inPath?: string) { return this.ix.search(q, limit, inPath); }
+  get stats() { return { files: this.ix.files, pieces: this.ix.size }; }
+  dispose() { this.watcher?.dispose(); }
+}
+
+const SEARCH_TOOL = { name: 'codebase_search', description: 'Find the code most relevant to a question in plain words, across the whole project (e.g. "where is the OTP email sent", "payment signature check"). Faster and smarter than search_code for concepts; use search_code for exact strings. Returns the best-matching pieces with file paths and line numbers.', parameters: { type: 'object', properties: { query: { type: 'string', description: 'What you are looking for, in words' }, path: { type: 'string', description: 'Optional: only search under this folder' } }, required: ['query'] } };
 
 // Tools the editor runs itself and offers to the agent next to the built-in file tools:
 // the browser (to open and test web apps) and every tool from the user's MCP servers.
@@ -30,6 +67,7 @@ export function browserView(): BrowserView {
 
 export class ExtraTools {
   private browser: BrowserSession | null = null;
+  readonly index = new ProjectIndex();
   private browserMode: BrowserView | null = null;
   readonly panel: BrowserPanel;
 
@@ -60,14 +98,15 @@ export class ExtraTools {
 
   /** Tool definitions sent with each agent step. */
   definitions(): Array<{ name: string; description: string; parameters: any }> {
-    const defs = this.browserOn() ? [...BROWSER_TOOLS] : [];
+    const defs = [SEARCH_TOOL, ...(this.browserOn() ? BROWSER_TOOLS : [])];
     for (const t of this.mcp.tools()) defs.push({ name: t.fullName, description: t.description, parameters: t.inputSchema });
     return defs;
   }
 
-  has(name: string) { return name.startsWith('browser_') || !!this.mcp.find(name); }
+  has(name: string) { return name === 'codebase_search' || name.startsWith('browser_') || !!this.mcp.find(name); }
 
   label(name: string, a: any): string {
+    if (name === 'codebase_search') return `Search codebase: ${String(a.query || '').slice(0, 50)}`;
     if (name === 'browser_open') return `Open ${String(a.url || '').slice(0, 60)}`;
     if (name === 'browser_click') return `Click "${String(a.target || '').slice(0, 40)}"`;
     if (name === 'browser_type') return `Type into "${String(a.target || '').slice(0, 30)}"`;
@@ -79,6 +118,12 @@ export class ExtraTools {
 
   async run(name: string, a: any): Promise<ToolResult> {
     const title = this.label(name, a);
+    if (name === 'codebase_search') {
+      await this.index.ensure();
+      const hits = this.index.search(String(a.query || ''), 8, a.path ? String(a.path) : undefined);
+      if (!hits.length) return { ok: true, title, detail: 'no matches', output: 'No relevant code found. Try other words, or search_code for an exact string.' };
+      return { ok: true, title, detail: `${hits.length} places`, output: hits.map((h) => `${h.path}:${h.start}-${h.end}\n${h.snippet}`).join('\n\n') + '\n\nRead a file with read_file to see more around a match.' };
+    }
     if (name.startsWith('browser_')) return this.runBrowser(name, a, title);
     const tool = this.mcp.find(name);
     if (!tool) return { ok: false, title, output: `Error: tool ${name} is no longer available.` };
@@ -133,5 +178,5 @@ export class ExtraTools {
     return { ok: true, title, detail: problems ? `${problems} problem${problems > 1 ? 's' : ''} found` : 'no errors', output: describeReport(r), images: r.screenshot ? [r.screenshot] : [] };
   }
 
-  dispose() { this.panel.dispose(); this.browser?.close(); this.browser = null; }
+  dispose() { this.index.dispose(); this.panel.dispose(); this.browser?.close(); this.browser = null; }
 }

@@ -126,6 +126,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
           case 'openMcpConfig':   await this.openMcpConfig(); break;
           case 'upgrade':         this.openUpgrade(String(msg.plan || 'pro')); break;
           case 'openBrowser':     await this.openBrowser(); break;
+          case 'setDeep':         await this.context.globalState.update('devmind.deep', Boolean(msg.deep)); break;
           case 'agentDiff':       await this.tracker.showDiff(String(msg.path || '')); break;
           case 'agentKeep':       this.tracker.keep(msg.path ? String(msg.path) : undefined); break;
           case 'agentUndo':       await this.tracker.undo(msg.path ? String(msg.path) : undefined); break;
@@ -907,9 +908,11 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
     });
 
     try {
+      void this.extra.index.ensure();
       await Promise.race([this.mcp.ensure(true), new Promise((r) => setTimeout(r, 20_000))]);
       const final = await this.runner.run(history, content, {
         intent: this.intent, projectMemory: this.projectMemory, rules: rules.text, memories: this.memory.memoriesPrompt(), extra: this.extra,
+        deep: this.context.globalState.get<boolean>('devmind.deep', false),
       });
       session.agent = compactHistory(history);
       session.messages.push({ role: 'assistant', content: final });
@@ -947,6 +950,7 @@ export class SidebarProvider implements vscode.WebviewViewProvider {
   }
 
   private sendChatSettings() {
+    this.post({ type: 'deepState', deep: this.context.globalState.get<boolean>('devmind.deep', false) });
     this.post({
       type: 'chatSettings',
       intent: this.intent,

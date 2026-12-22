@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- **Deep mode** for hard, multi-step work: the **Deep** button in the chat box uses DeepSeek's bigger model. Paid plans; each Deep request counts as 3. Steps with pictures automatically use the standard model, which can read images.
+- **Codebase search.** The agent can now ask where something lives in plain words ("where is the OTP email sent") and gets the most relevant code straight away, from a local index of your project that updates as you edit. In our tests it found the right file first 9 times out of 12, in under 10 ms.
+- **Better autocomplete.** Switched to fill-in-the-middle completion: about 60% more suggestions exactly right in our tests, faster, and it no longer repeats the code after your cursor. Autocomplete no longer uses up your daily requests.
+- Fixed: timers on browser and MCP calls kept running after the call finished.
+- Every release now runs an automated test suite (permissions, codebase search, MCP servers, browser) before it's published.
+
 ## 1.4.1
 
 - **DevMind Browser tab.** When the agent tests your web app, it now opens in a live tab beside your code, like Cursor's browser tab: address bar, back, reload, open in your own browser, and a count of console errors. You can click, scroll and type in it yourself while the agent works, and a badge shows what the agent is doing. The page sizes itself to the tab.

@@ -22,7 +22,7 @@ export interface AgentUI {
 }
 
 const MAX_STEPS = 50;
-const READ_ONLY = new Set(['list_dir', 'read_file', 'find_files', 'search_code']);
+const READ_ONLY = new Set(['list_dir', 'read_file', 'find_files', 'search_code', 'codebase_search']);
 
 export class AgentRunner {
   private cancelled = false;
@@ -63,7 +63,7 @@ export class AgentRunner {
   }
 
   /** Runs one user request to completion. Mutates and returns the conversation. */
-  async run(history: AgentMessage[], userContent: string | UserPart[], opts: { intent: string; projectMemory: string; rules?: string; memories?: string; extra?: import('./extraTools').ExtraTools }): Promise<string> {
+  async run(history: AgentMessage[], userContent: string | UserPart[], opts: { intent: string; projectMemory: string; rules?: string; memories?: string; extra?: import('./extraTools').ExtraTools; deep?: boolean }): Promise<string> {
     this.cancelled = false;
     history.push({ role: 'user', content: userContent });
     const tools = new AgentTools(this.root, this.tracker, {
@@ -95,13 +95,13 @@ export class AgentRunner {
         res = await this.client.agentStep({
           messages: history, turnId: turnId || undefined, intent: opts.intent, projectMemory: opts.projectMemory,
           rules: opts.rules || undefined, memories: opts.memories || undefined, clientTools: ['todo_write'],
-          extraTools: opts.extra?.definitions(),
+          extraTools: opts.extra?.definitions(), deep: opts.deep || undefined,
         });
       } catch (e) { this.ui.step(thinkId, 'Thinking', 'error'); throw e; }
       turnId = res.turnId;
       const msg = res.message;
       const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
-      this.ui.step(thinkId, msg.reasoning_content ? `Thought for ${secs}s` : `Planned next step`, 'ok', msg.reasoning_content ? firstLine(msg.reasoning_content) : undefined);
+      this.ui.step(thinkId, (msg.reasoning_content ? `Thought for ${secs}s` : `Planned next step`) + (/pro/.test(String((res as any).model || '')) ? ' · Deep' : ''), 'ok', msg.reasoning_content ? firstLine(msg.reasoning_content) : undefined);
       const calls = (msg.tool_calls || []) as ToolCall[];
       const am: AgentMessage = calls.length ? { role: 'assistant', content: msg.content ?? null, tool_calls: calls } : { role: 'assistant', content: msg.content ?? '' };
       if (typeof msg.reasoning_content === 'string') (am as any).reasoning_content = msg.reasoning_content;
@@ -176,7 +176,7 @@ let extraLabel: ((n: string, a: any) => string) | null = null;
 export function setExtraLabel(fn: (n: string, a: any) => string) { extraLabel = fn; }
 
 function describe(name: string, a: any): string {
-  if (extraLabel && (name.startsWith('browser_') || name.startsWith('mcp__'))) return extraLabel(name, a);
+  if (extraLabel && (name.startsWith('browser_') || name.startsWith('mcp__') || name === 'codebase_search')) return extraLabel(name, a);
   switch (name) {
     case 'list_dir': return `List ${a.path || '.'}`;
     case 'read_file': return `Read ${a.path}`;

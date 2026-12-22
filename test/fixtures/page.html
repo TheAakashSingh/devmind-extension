@@ -1,0 +1,12 @@
+<!doctype html><html><head><title>Clinic Login</title></head><body>
+<h1>Sign in</h1>
+<input id="phone" placeholder="Phone number"> <button id="send">Send OTP</button>
+<p id="msg"></p><img src="/missing-logo.png" alt="logo">
+<script>
+document.getElementById('send').onclick = () => {
+  const v = document.getElementById('phone').value;
+  document.getElementById('msg').textContent = v.length === 10 ? 'OTP sent to ' + v : 'Enter a 10 digit number';
+  if (v.length !== 10) console.error('Invalid phone: ' + v);
+};
+undefinedFunctionCall();
+</script></body></html>

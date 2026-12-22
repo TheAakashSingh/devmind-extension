@@ -10,7 +10,7 @@ DevMind is an AI coding agent for **VS Code, Cursor and Windsurf**. Ask for a ch
 
 **Why developers pick DevMind**
 
-- **An agent that finishes the job.** It thinks before each step, writes a plan you can watch, edits across files, and fixes what your tests catch.
+- **An agent that finishes the job.** It thinks before each step, writes a plan you can watch, finds the right code with a local codebase index, edits across files, and fixes what your tests catch. Turn on **Deep** for hard problems.
 - **Nothing changes without you.** Every edit is a diff with Keep and Undo, and every request saves a checkpoint you can restore.
 - **Checks its own UI work.** It opens your app in a real browser, clicks through it, reads console errors and looks at screenshots.
 - **Speak or paste.** Voice input in English, Hindi or Hinglish, and pasted screenshots it can read.

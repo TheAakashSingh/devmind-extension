@@ -70,9 +70,9 @@ class StdioConn implements Conn {
     const id = ++this.seq;
     return new Promise((resolve, reject) => {
       if (this.status.state === 'error') return reject(new Error(this.status.error || 'Server stopped'));
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => { if (this.pending.has(id)) { this.pending.delete(id); reject(new Error(`${this.name} didn't answer ${method} in ${Math.round(timeoutMs / 1000)}s.`)); } }, timeoutMs);
+      this.pending.set(id, { resolve: (v) => { clearTimeout(timer); resolve(v); }, reject: (e) => { clearTimeout(timer); reject(e); } });
       this.proc.stdin?.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
-      setTimeout(() => { if (this.pending.has(id)) { this.pending.delete(id); reject(new Error(`${this.name} didn't answer ${method} in ${Math.round(timeoutMs / 1000)}s.`)); } }, timeoutMs);
     });
   }
   close() { try { this.proc.kill(); } catch { /* ignore */ } }

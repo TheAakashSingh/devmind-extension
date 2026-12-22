@@ -2,7 +2,7 @@
   "name": "devmind-agent",
   "displayName": "DevMind: AI Coding Agent, Chat & Autocomplete",
   "description": "AI coding agent and chat for VS Code, Cursor and Windsurf. Plans, edits across files with diffs and checkpoints, runs your tests, autocompletes, and takes voice input in English, Hindi or Hinglish. Powered by DeepSeek. By SinghJi Tech.",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "publisher": "singhji-tech",
   "license": "MIT",
   "engines": {
@@ -369,7 +369,7 @@
         "devmind.inlineDelay": {
           "type": "number",
           "description": "Autocomplete trigger delay (ms)",
-          "default": 350
+          "default": 250
         },
         "devmind.contextLines": {
           "type": "number",
@@ -542,7 +542,8 @@
     "compile": "tsc -p tsconfig.json",
     "build": "tsc -p tsconfig.json && node -e \"const fs=require('fs'),path=require('path');const src=path.join('src','webview','chat.html');const dst=path.join('dist','webview');fs.mkdirSync(dst,{recursive:true});fs.copyFileSync(src,path.join(dst,'chat.html'));console.log('chat.html copied to dist/webview/')\"",
     "watch": "tsc -watch -p tsconfig.json",
-    "package": "npm run build && vsce package"
+    "package": "npm run build && vsce package",
+    "test": "node --test test/run.js"
   },
   "dependencies": {
     "ws": "^8.23.4"
